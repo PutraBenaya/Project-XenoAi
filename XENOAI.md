@@ -1,0 +1,65 @@
+# XenoAI
+
+XenoAI saat ini memakai Flask + Ollama untuk AI Core, browser sebagai antarmuka PC/HP, dan push-to-talk dari browser yang mendukung Web Speech API. Data memory disimpan lokal di `XenoMemory.json`.
+
+## Perintah PC yang tersedia
+
+Kirim salah satu perintah ini dari chat web yang dibuka di PC:
+
+- `Xeno, buka Notepad`
+- `Xeno, buka Kalkulator`
+- `Xeno, buka Paint`
+- `Xeno, buka File Explorer`
+- `Xeno, buka VS Code`
+
+Hanya aplikasi di daftar tersebut yang bisa dibuka. Teks dari model tidak dieksekusi sebagai perintah terminal.
+
+## Menjalankan
+
+1. Jalankan Ollama dan pastikan model yang ditentukan di `webhook_xeno.py` sudah tersedia.
+2. Dari folder proyek, aktifkan environment Python yang memiliki dependensi backend, lalu jalankan `python webhook_xeno.py`.
+3. Buka `http://127.0.0.1:5000` di PC. Pasang XenoAI lewat tombol **Pasang** jika browser menawarkannya.
+4. Untuk mengakses dari HP di jaringan Wi-Fi yang sama, buka `http://IP-PC:5000` dan berikan token `XENO_WEB_TOKEN` yang sama di browser HP.
+
+Jangan membuka port server langsung ke internet. Akses mikrofon dan pemasangan PWA dari perangkat lain memerlukan origin HTTPS yang dipercaya browser. Pada iPhone, tambahkan situs ke Home Screen melalui menu berbagi browser. Speech recognition bergantung pada dukungan browser dan bahasa perangkat.
+
+## Menjalankan di HP Android (Termux, tanpa menyalakan laptop)
+
+Untuk menjalankan server sementara langsung dari HP Android:
+
+1. Pasang Termux dan instal Python + dependensi minimal:
+   `pkg update && pkg install python`
+   `pip install -r requirements.txt`
+2. Salin folder XenoAI (`webhook_xeno.py`, `static/`, `requirements.txt`, `start_termux.sh`, dan opsional `XenoMemory.json`) ke Termux.
+3. Pilih provider AI cloud (karena `qwen3:8b` dan `tts_server.py` terlalu berat untuk HP; suara balasan di browser HP otomatis memakai `speechSynthesis` bawaan browser):
+   - **Gemini**:
+     `export XENO_AI_PROVIDER=gemini`
+     `export XENO_AI_API_KEY="isi-api-key-kamu"`
+     `export XENO_AI_MODEL="gemini-3.5-flash-lite"` *(opsional)*
+   - **OpenAI-compatible (Groq / OpenRouter / dll.)**:
+     `export XENO_AI_PROVIDER=openai_compat`
+     `export XENO_OPENAI_BASE_URL="https://api.groq.com/openai/v1/chat/completions"`
+     `export XENO_AI_API_KEY="isi-api-key-kamu"`
+     `export XENO_AI_MODEL="llama-3.3-70b-versatile"`
+   *(Atau simpan variabel di atas ke file `.env.termux` agar tidak perlu mengetik ulang.)*
+4. Jalankan `bash start_termux.sh` (atau `python webhook_xeno.py`), lalu buka `http://127.0.0.1:5000` di Chrome HP.
+
+## Konfigurasi
+
+- `XENO_AI_PROVIDER`: `ollama` (default PC), `gemini`, atau `openai_compat`.
+- `XENO_AI_API_KEY` (atau `GEMINI_API_KEY`): API key untuk provider `gemini` / `openai_compat`.
+- `XENO_AI_MODEL`: nama model override (default: `qwen3:8b` untuk `ollama`, `gemini-3.5-flash-lite` untuk `gemini`, `llama-3.3-70b-versatile` untuk `openai_compat`).
+- `XENO_OPENAI_BASE_URL`: endpoint OpenAI-compatible untuk `openai_compat`.
+- `XENO_PORT`: port server Flask (default `5000`).
+- `XENO_WEB_TOKEN`: token acak panjang untuk akses dari perangkat selain PC/HP lokal.
+- `TAVILY_API_KEY`: opsional, untuk pencarian web.
+- `OLLAMA_URL`, `OLLAMA_MODEL`, dan `XENO_OWNER_NUMBER` juga dapat diatur lewat environment variable atau default di `webhook_xeno.py`.
+
+Jangan menaruh token atau API key di source code, panduan, chat, maupun repository. Jika sebuah key pernah tertulis terang di file atau percakapan, cabut/rotasi key itu di penyedianya dan buat yang baru.
+
+## Langkah pengembangan berikutnya
+
+1. Uji alur lokal push-to-talk dan perintah PC pada Windows.
+2. Sediakan HTTPS yang dipercaya untuk penggunaan HP, lalu rapikan autentikasi dan manajemen perangkat.
+3. Pisahkan integrasi perangkat ke adapter per OS dan Android companion app.
+4. Tambahkan wake word lokal setelah alur push-to-talk stabil.

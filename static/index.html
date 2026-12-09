@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d1117">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<title>Xeno</title>
+<style>
+  :root { --bg:#0d1117; --panel:#161b22; --line:#30363d; --text:#e6edf3; --dim:#8b949e; --accent:#2f81f7; --user:#1f6feb; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; display: flex; flex-direction: column; max-width: 760px; margin: 0 auto; }
+  header { padding: 14px 18px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
+  header h1 { margin: 0; font-size: 18px; letter-spacing: 3px; }
+  header span { color: var(--dim); font-size: 12px; }
+  #log { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 85%; padding: 10px 14px; border-radius: 14px; line-height: 1.45; white-space: pre-wrap; word-wrap: break-word; }
+  .user { align-self: flex-end; background: var(--user); }
+  .xeno { align-self: flex-start; background: var(--panel); border: 1px solid var(--line); }
+  .sys { align-self: center; color: var(--dim); font-size: 12px; }
+  #bar { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
+  #input { flex: 1; min-width: 0; background: var(--panel); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 12px; font-size: 15px; }
+  button { background: var(--panel); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 0 14px; font-size: 15px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  #mic.on { background: #da3633; border-color: #da3633; animation: pulse 1s infinite; }
+  #speak.off { opacity: .45; }
+  @keyframes pulse { 50% { opacity: .65; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>XENO</h1>
+  <div style="display:flex;align-items:center;gap:12px">
+    <button id="install" hidden title="Pasang Xeno di perangkat">Pasang</button>
+    <span id="status">siap</span>
+  </div>
+</header>
+
+<div id="log"></div>
+
+<div id="bar">
+  <button id="mic" title="Tekan, lalu bicara">Mic</button>
+  <input id="input" placeholder="Ketik atau tekan Mic lalu bicara..." autocomplete="off">
+  <button id="send">Kirim</button>
+  <button id="speak" title="Suara balasan">Suara</button>
+</div>
+
+<script>
+const WEB_SENDER_ID = "web-local";
+const log = document.getElementById("log");
+const input = document.getElementById("input");
+const micBtn = document.getElementById("mic");
+const speakBtn = document.getElementById("speak");
+const statusEl = document.getElementById("status");
+const installBtn = document.getElementById("install");
+
+let speakEnabled = true;
+let listening = false;
+
+// ---------- Instalasi PWA ----------
+let installPrompt = null;
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  installPrompt = event;
+  installBtn.hidden = false;
+});
+installBtn.onclick = async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt = null;
+  installBtn.hidden = true;
+};
+window.addEventListener("appinstalled", () => {
+  installBtn.hidden = true;
+  addMsg("Xeno sudah dipasang di perangkat ini.", "sys");
+});
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/service-worker.js").catch(() => {});
+}
+
+// ---------- Token akses (dipakai saat dibuka dari HP) ----------
+let XENO_TOKEN = "";
+try { XENO_TOKEN = localStorage.getItem("xeno_token") || ""; } catch (e) {}
+
+function authHeaders() {
+  const h = { "Content-Type": "application/json" };
+  if (XENO_TOKEN) h["X-Xeno-Token"] = XENO_TOKEN;
+  return h;
+}
+
+function saveToken(t) {
+  XENO_TOKEN = t;
+  try {
+    if (t) localStorage.setItem("xeno_token", t);
+    else localStorage.removeItem("xeno_token");
+  } catch (e) {}
+}
+
+function addMsg(text, cls) {
+  const div = document.createElement("div");
+  div.className = "msg " + cls;
+  div.textContent = text;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+  return div;
+}
+
+function setStatus(t) { statusEl.textContent = t; }
+
+// ---------- Kirim ke Xeno (endpoint /message) ----------
+function postMessage(text) {
+  return fetch("/message", {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ from: WEB_SENDER_ID, text })
+  });
+}
+
+async function sendToXeno(text) {
+  text = text.trim();
+  if (!text) return;
+  addMsg(text, "user");
+  setStatus("Xeno berpikir...");
+  try {
+    let res = await postMessage(text);
+
+    if (res.status === 401) {
+      const t = prompt("Masukkan token akses Xeno:");
+      if (!t) {
+        addMsg("Token diperlukan untuk akses dari perangkat ini.", "sys");
+        setStatus("siap");
+        return;
+      }
+      saveToken(t.trim());
+      res = await postMessage(text);
+
+      if (res.status === 401) {
+        saveToken("");
+        addMsg("Token salah. Coba kirim pesan lagi dan masukkan token yang benar.", "sys");
+        setStatus("siap");
+        return;
+      }
+    }
+
+    const data = await res.json();
+    const reply = data.reply || "(tidak ada balasan)";
+    addMsg(reply, "xeno");
+    speak(reply);
+  } catch (e) {
+    addMsg("Tidak bisa terhubung ke server Xeno.", "sys");
+  }
+  setStatus("siap");
+}
+
+// ---------- Text-to-Speech ----------
+let currentAudio = null;
+let currentAudioUrl = null;
+
+function revokeAudioUrl() {
+  if (currentAudioUrl) {
+    URL.revokeObjectURL(currentAudioUrl);
+    currentAudioUrl = null;
+  }
+}
+
+function stopSpeaking() {
+  if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+  revokeAudioUrl();
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+}
+
+function speakBrowser(text) {
+  if (!("speechSynthesis" in window)) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "id-ID";
+  const voice = speechSynthesis.getVoices().find(v => v.lang.startsWith("id"));
+  if (voice) u.voice = voice;
+  u.onstart = () => setStatus("Xeno berbicara...");
+  u.onend = () => setStatus("siap");
+  speechSynthesis.speak(u);
+}
+
+async function speak(text) {
+  if (!speakEnabled) return;
+  const clean = text.split(/\n\s*Sumber:/i)[0];
+  stopSpeaking();
+  try {
+    setStatus("menyiapkan suara...");
+    const res = await fetch("/tts", {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({ text: clean })
+    });
+    if (!res.ok) throw new Error("tts " + res.status);
+    const blob = await res.blob();
+    currentAudioUrl = URL.createObjectURL(blob);
+    currentAudio = new Audio(currentAudioUrl);
+    currentAudio.onplay = () => setStatus("Xeno berbicara...");
+    currentAudio.onended = () => { revokeAudioUrl(); setStatus("siap"); };
+    currentAudio.onerror = () => { revokeAudioUrl(); setStatus("siap"); };
+    await currentAudio.play();
+  } catch (e) {
+    revokeAudioUrl();
+    speakBrowser(clean);
+  }
+}
+
+speakBtn.onclick = () => {
+  speakEnabled = !speakEnabled;
+  speakBtn.classList.toggle("off", !speakEnabled);
+  if (!speakEnabled) stopSpeaking();
+};
+
+// ---------- Speech-to-Text (push-to-talk) ----------
+// Koreksi salah dengar nama "Xeno" oleh pengenalan suara
+function fixName(t) {
+  return t.replace(/\b(seno|zeno|sino|xino|zenno|sheno|sena)\b/gi, "Xeno");
+}
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recog = null;
+
+if (!SR) {
+  micBtn.disabled = true;
+  addMsg("Browser ini belum mendukung input suara. Pakai Chrome atau Edge.", "sys");
+} else {
+  recog = new SR();
+  recog.lang = "id-ID";
+  recog.interimResults = true;
+  recog.continuous = false;
+
+  recog.onstart = () => { listening = true; micBtn.classList.add("on"); setStatus("mendengarkan..."); };
+  recog.onend = () => { listening = false; micBtn.classList.remove("on"); if (statusEl.textContent === "mendengarkan...") setStatus("siap"); };
+  recog.onerror = (e) => { addMsg("Mic error: " + e.error, "sys"); };
+  recog.onresult = (e) => {
+    let finalText = "", interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) finalText += t; else interim += t;
+    }
+    input.value = interim || finalText;
+    if (finalText) { input.value = ""; sendToXeno(fixName(finalText)); }
+  };
+
+  micBtn.onclick = () => {
+    stopSpeaking();
+    if (listening) recog.stop(); else recog.start();
+  };
+}
+
+// ---------- Input teks ----------
+document.getElementById("send").onclick = () => { sendToXeno(input.value); input.value = ""; };
+input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { sendToXeno(input.value); input.value = ""; }
+});
+
+addMsg("Xeno online. Tekan Mic lalu bicara, atau ketik pesan. Untuk membuka aplikasi PC, coba: ‘Xeno, buka Notepad’.", "sys");
+</script>
+</body>
+</html>

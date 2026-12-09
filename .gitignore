@@ -1,0 +1,20 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+node_modules/
+venv_tts/
+.venv/
+
+# Session WhatsApp & data lokal
+auth_info/
+auth_info.*/
+XenoMemory.json
+
+# Environment & rahasia lokal
+.env
+.env.*
+!.env.termux.example
+
+# Audio referensi TTS & paket arsip sementara
+*.wav
+*.zip
