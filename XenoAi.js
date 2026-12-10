@@ -1,11 +1,39 @@
 const {
     default: makeWASocket,
     useMultiFileAuthState,
-    DisconnectReason
+    DisconnectReason,
+    downloadMediaMessage,
+    fetchLatestBaileysVersion
 } = require("@whiskeysockets/baileys");
+
+const MAX_WA_IMAGE_BYTES = 6 * 1024 * 1024;
+
+function unwrapMessageContent(content) {
+    if (!content) return null;
+    if (content.ephemeralMessage?.message) {
+        return unwrapMessageContent(content.ephemeralMessage.message);
+    }
+    if (content.viewOnceMessage?.message) {
+        return unwrapMessageContent(content.viewOnceMessage.message);
+    }
+    if (content.viewOnceMessageV2?.message) {
+        return unwrapMessageContent(content.viewOnceMessageV2.message);
+    }
+    if (content.viewOnceMessageV2Extension?.message) {
+        return unwrapMessageContent(content.viewOnceMessageV2Extension.message);
+    }
+    if (content.documentWithCaptionMessage?.message) {
+        return unwrapMessageContent(content.documentWithCaptionMessage.message);
+    }
+    return content;
+}
 
 const qrcode = require("qrcode-terminal");
 const http = require("http");
+const fs = require("fs");
+const zlib = require("zlib");
+const QRCode = require("qrcode-terminal/vendor/QRCode");
+const QRErrorCorrectLevel = require("qrcode-terminal/vendor/QRCode/QRErrorCorrectLevel");
 
 
 // ==========================================
@@ -84,6 +112,67 @@ function sendToPython(data) {
 }
 
 
+function writeQrPng(qrText, outPath) {
+    const qr = new QRCode(-1, QRErrorCorrectLevel.L);
+    qr.addData(qrText);
+    qr.make();
+    const count = qr.getModuleCount();
+    const scale = 10;
+    const border = 4;
+    const size = (count + border * 2) * scale;
+
+    const raw = Buffer.alloc((1 + size) * size);
+    for (let y = 0; y < size; y++) {
+        const rowStart = y * (1 + size);
+        raw[rowStart] = 0;
+        const modY = Math.floor(y / scale) - border;
+        for (let x = 0; x < size; x++) {
+            const modX = Math.floor(x / scale) - border;
+            const dark =
+                modX >= 0 && modX < count &&
+                modY >= 0 && modY < count &&
+                qr.isDark(modY, modX);
+            raw[rowStart + 1 + x] = dark ? 0 : 255;
+        }
+    }
+
+    function crc32(buf) {
+        let c = 0xffffffff;
+        for (let i = 0; i < buf.length; i++) {
+            c ^= buf[i];
+            for (let k = 0; k < 8; k++) {
+                c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0);
+            }
+        }
+        return (c ^ 0xffffffff) >>> 0;
+    }
+
+    function chunk(type, data) {
+        const len = Buffer.alloc(4);
+        len.writeUInt32BE(data.length, 0);
+        const typeBuf = Buffer.from(type, "ascii");
+        const crcBuf = Buffer.alloc(4);
+        crcBuf.writeUInt32BE(crc32(Buffer.concat([typeBuf, data])), 0);
+        return Buffer.concat([len, typeBuf, data, crcBuf]);
+    }
+
+    const ihdr = Buffer.alloc(13);
+    ihdr.writeUInt32BE(size, 0);
+    ihdr.writeUInt32BE(size, 4);
+    ihdr[8] = 8;
+    ihdr[9] = 0;
+    const idat = zlib.deflateSync(raw);
+
+    const png = Buffer.concat([
+        Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+        chunk("IHDR", ihdr),
+        chunk("IDAT", idat),
+        chunk("IEND", Buffer.alloc(0))
+    ]);
+    fs.writeFileSync(outPath, png);
+}
+
+
 // ==========================================
 // START XENO
 // ==========================================
@@ -101,9 +190,19 @@ async function startXeno() {
     const { state, saveCreds } =
         await useMultiFileAuthState("./auth_info");
 
+    let version = [2, 3000, 1058029178];
+    try {
+        const fetched = await fetchLatestBaileysVersion();
+        if (fetched?.version) {
+            version = fetched.version;
+        }
+    } catch (e) {
+        console.log("Pakai versi WA default:", version.join("."));
+    }
 
     const sock = makeWASocket({
-        auth: state
+        auth: state,
+        version
     });
 
 
@@ -139,6 +238,15 @@ async function startXeno() {
                     small: true
                 });
 
+                if (process.env.XENO_QR_PNG_PATH) {
+                    try {
+                        writeQrPng(qr, process.env.XENO_QR_PNG_PATH);
+                        console.log("QR PNG saved:", process.env.XENO_QR_PNG_PATH);
+                    } catch (qrErr) {
+                        console.error("Gagal simpan QR PNG:", qrErr.message);
+                    }
+                }
+
             }
 
 
@@ -166,23 +274,26 @@ async function startXeno() {
 
             if (connection === "close") {
 
+                const statusCode =
+                    lastDisconnect?.error?.output?.statusCode;
+
                 const shouldReconnect =
-                    lastDisconnect?.error?.output?.statusCode !==
-                    DisconnectReason.loggedOut;
+                    statusCode !== DisconnectReason.loggedOut;
 
 
                 console.log(
-                    "Koneksi WhatsApp terputus."
+                    "Koneksi WhatsApp terputus.",
+                    statusCode ? `(code ${statusCode})` : ""
                 );
 
 
                 if (shouldReconnect) {
 
                     console.log(
-                        "Mencoba terhubung kembali..."
+                        "Mencoba terhubung kembali dalam 3 detik..."
                     );
 
-                    startXeno();
+                    setTimeout(startXeno, 3000);
 
                 } else {
 
@@ -307,13 +418,52 @@ async function startXeno() {
 
 
             // ======================================
-            // MENGAMBIL TEKS PESAN
+            // MENGAMBIL TEKS & GAMBAR PESAN
             // ======================================
 
+            const content =
+                unwrapMessageContent(message.message) || {};
+
+            const imageMsg = content.imageMessage;
+
             const text =
-                message.message.conversation ||
-                message.message.extendedTextMessage?.text ||
+                content.conversation ||
+                content.extendedTextMessage?.text ||
+                imageMsg?.caption ||
                 "";
+
+            const images = [];
+
+            if (imageMsg) {
+                try {
+                    const imgBuffer = await downloadMediaMessage(
+                        message,
+                        "buffer",
+                        {}
+                    );
+
+                    if (imgBuffer.length > MAX_WA_IMAGE_BYTES) {
+                        await sock.sendMessage(from, {
+                            text: "Ukuran gambar terlalu besar (maksimal 6 MB)."
+                        });
+                        return;
+                    }
+
+                    images.push({
+                        mime_type: imageMsg.mimetype || "image/jpeg",
+                        data: imgBuffer.toString("base64")
+                    });
+                } catch (imgErr) {
+                    console.error(
+                        "Gagal mengunduh gambar WhatsApp:",
+                        imgErr.message
+                    );
+                    await sock.sendMessage(from, {
+                        text: "Maaf, Xeno gagal mengunduh gambar tersebut."
+                    });
+                    return;
+                }
+            }
 
 
             // ======================================
@@ -334,15 +484,22 @@ async function startXeno() {
                 text
             );
 
+            if (images.length > 0) {
+                console.log(
+                    "Gambar:",
+                    images[0].mime_type
+                );
+            }
+
 
             // ======================================
-            // BUKAN PESAN TEKS
+            // BUKAN PESAN TEKS ATAU GAMBAR
             // ======================================
 
-            if (!text.trim()) {
+            if (!text.trim() && images.length === 0) {
 
                 console.log(
-                    "Pesan bukan teks, dilewati."
+                    "Pesan bukan teks atau gambar, dilewati."
                 );
 
                 return;
@@ -360,14 +517,17 @@ async function startXeno() {
                 );
 
 
+                const payload = {
+                    from: from,
+                    text: text
+                };
+
+                if (images.length > 0) {
+                    payload.images = images;
+                }
+
                 const result =
-                    await sendToPython({
-
-                        from: from,
-
-                        text: text
-
-                    });
+                    await sendToPython(payload);
 
 
                 // ==================================

@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 import sys
@@ -6,6 +7,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import link_analyzer
 import webhook_xeno as xeno
 
 
@@ -311,6 +313,186 @@ class XenoTestCase(unittest.TestCase):
             self.assertIn("Judul: Berita", result)
             self.assertIn("Sumber: https://example.com", result)
             self.assertEqual(mock_post.call_args.args[0], "https://api.tavily.com/search")
+
+    # ------------------------------------------
+    # Link Analysis (YouTube, TikTok, IG, Web & SSRF)
+    # ------------------------------------------
+
+    def test_link_analyzer_ssrf_and_extract_urls(self):
+        urls = link_analyzer.extract_urls("cek https://youtu.be/abc123, dan http://example.com/tes.")
+        self.assertEqual(urls, ["https://youtu.be/abc123", "http://example.com/tes"])
+
+        self.assertFalse(link_analyzer.is_safe_public_url("http://127.0.0.1:5000/message"))
+        self.assertFalse(link_analyzer.is_safe_public_url("http://192.168.1.31:5000"))
+        self.assertFalse(link_analyzer.is_safe_public_url("http://localhost:11434"))
+        self.assertFalse(link_analyzer.is_safe_public_url("file:///etc/passwd"))
+
+    def test_link_analyzer_youtube_tiktok_and_instagram(self):
+        def fake_safe_get(url, headers=None, max_bytes=None):
+            if "youtube.com/oembed" in url:
+                return {
+                    "url": url,
+                    "content_type": "application/json",
+                    "text": json.dumps({"title": "Tutorial Python", "author_name": "DevID"}),
+                }
+            if "youtube.com" in url or "youtu.be" in url:
+                return {
+                    "url": url,
+                    "content_type": "text/html",
+                    "text": '<html><head><meta property="og:description" content="Belajar Python dasar"></head></html>',
+                }
+            if "tiktok.com/oembed" in url:
+                return {
+                    "url": url,
+                    "content_type": "application/json",
+                    "text": json.dumps({
+                        "title": "Tips ngoding cepat #coding",
+                        "author_name": "Benaya",
+                        "author_unique_id": "benaya.dev",
+                    }),
+                }
+            if "tiktok.com" in url:
+                return {"url": "https://www.tiktok.com/@benaya/video/123", "content_type": "text/html", "text": "<html></html>"}
+            if "instagram.com" in url:
+                return {
+                    "url": "https://www.instagram.com/accounts/login/",
+                    "content_type": "text/html",
+                    "text": "<html><title>Login • Instagram</title></html>",
+                }
+            return {
+                "url": url,
+                "content_type": "text/html",
+                "text": "<html><head><title>Artikel Tekno</title></head><body><p>Isi artikel ringkas.</p></body></html>",
+            }
+
+        with patch.object(link_analyzer, "is_safe_public_url", return_value=True), \
+             patch.object(link_analyzer, "_safe_get", side_effect=fake_safe_get):
+            yt = link_analyzer.analyze_url("https://youtu.be/abc123")
+            self.assertIn("Platform: YouTube", yt)
+            self.assertIn("Tutorial Python", yt)
+
+            tt = link_analyzer.analyze_url("https://vt.tiktok.com/ZS123/")
+            self.assertIn("Platform: TikTok", tt)
+            self.assertIn("Tips ngoding cepat", tt)
+
+            ig = link_analyzer.analyze_url("https://www.instagram.com/reel/XYZ/")
+            self.assertIn("Platform: Instagram", ig)
+            self.assertIn("dibatasi login/privasi", ig)
+
+            web = link_analyzer.analyze_url("https://example.com/news")
+            self.assertIn("Artikel Tekno", web)
+            self.assertIn("Isi artikel ringkas.", web)
+
+    # ------------------------------------------
+    # Image Analysis & Multi-Provider Vision
+    # ------------------------------------------
+
+    def test_image_validation_and_gemini_vision_flow(self):
+        sample_b64 = base64.b64encode(b"fake-png-bytes").decode("ascii")
+        data_url = f"data:image/png;base64,{sample_b64}"
+
+        imgs, err = xeno.parse_incoming_images({"images": [{"data": data_url}]})
+        self.assertIsNone(err)
+        self.assertEqual(imgs[0]["mime_type"], "image/png")
+        self.assertEqual(imgs[0]["data"], sample_b64)
+
+        bad_imgs, bad_err = xeno.parse_incoming_images({"images": [{"data": "not-valid-base64!!!", "mime_type": "image/png"}]})
+        self.assertIsNone(bad_imgs)
+        self.assertIsNotNone(bad_err)
+
+        mock_resp = MagicMock()
+        mock_resp.json.return_value = {
+            "candidates": [{"content": {"parts": [{"text": "Ini gambar diagram jaringan."}]}}]
+        }
+        mock_resp.raise_for_status.return_value = None
+
+        env = {"XENO_AI_PROVIDER": "gemini", "XENO_AI_API_KEY": "dummy-gemini-key"}
+        with patch.dict(os.environ, env, clear=False), \
+             patch.object(xeno.requests, "post", return_value=mock_resp) as mock_post:
+            res = self.client.post(
+                "/message",
+                json={"from": xeno.WEB_SENDER_ID, "text": "", "images": [{"data": data_url}]},
+                environ_base={"REMOTE_ADDR": "127.0.0.1"},
+            )
+            self.assertEqual(res.status_code, 200)
+            self.assertEqual(res.get_json()["reply"], "Ini gambar diagram jaringan.")
+            sent_parts = mock_post.call_args.kwargs["json"]["contents"][-1]["parts"]
+            self.assertEqual(sent_parts[1]["inlineData"]["mimeType"], "image/png")
+            self.assertEqual(sent_parts[1]["inlineData"]["data"], sample_b64)
+            # Base64 must not be saved in conversation history
+            saved_hist = xeno.conversation_history[xeno.OWNER_NUMBER][0]["content"]
+            self.assertNotIn(sample_b64, saved_hist)
+
+    def test_ollama_vision_unsupported_returns_400(self):
+        sample_b64 = base64.b64encode(b"fake-jpg-bytes").decode("ascii")
+        mock_resp = MagicMock()
+        mock_resp.status_code = 400
+
+        with patch.dict(os.environ, {"XENO_AI_PROVIDER": "ollama"}, clear=False), \
+             patch.object(xeno.requests, "post", return_value=mock_resp):
+            res = self.client.post(
+                "/message",
+                json={"from": xeno.WEB_SENDER_ID, "text": "analisa foto ini", "images": [{"data": sample_b64}]},
+                environ_base={"REMOTE_ADDR": "127.0.0.1"},
+            )
+            self.assertEqual(res.status_code, 400)
+            self.assertIn("analisa gambar", res.get_json()["reply"])
+
+    # ------------------------------------------
+    # Bilingual Detection & Balanced Owner Privacy
+    # ------------------------------------------
+
+    def test_detect_language_and_balanced_guest_privacy(self):
+        self.assertEqual(xeno.detect_language("Hello Xeno, can you analyze this image please?"), "en")
+        self.assertEqual(xeno.detect_language("Halo Xeno, tolong jelasin gambar ini dong"), "id")
+
+        # Store owner name, age, and sensitive work/campus info
+        xeno.handle_memory_command(xeno.OWNER_NUMBER, "xeno ingat nama gua Benaya")
+        xeno.handle_memory_command(xeno.OWNER_NUMBER, "xeno ingat umur gua 22")
+        xeno.handle_memory_command(xeno.OWNER_NUMBER, "xeno ingat gua kerja di PT Rahasia")
+
+        pub = xeno.get_owner_public_summary()
+        self.assertEqual(pub["owner_name"], "Benaya")
+        self.assertEqual(pub["owner_age"], "22")
+        self.assertNotIn("work", pub)
+        self.assertNotIn("company", json.dumps(pub))
+
+        mock_resp = MagicMock()
+        mock_resp.json.return_value = {"message": {"content": "His name is Benaya and he is 22."}}
+        mock_resp.raise_for_status.return_value = None
+
+        with patch.dict(os.environ, {"XENO_AI_PROVIDER": "ollama"}, clear=False), \
+             patch.object(xeno.requests, "post", return_value=mock_resp) as mock_post:
+            res = self.client.post(
+                "/message",
+                json={"from": "628123456@s.whatsapp.net", "text": "Who is your owner and what is his age?"},
+                environ_base={"REMOTE_ADDR": "127.0.0.1"},
+            )
+            self.assertEqual(res.status_code, 200)
+            sent_messages = mock_post.call_args.kwargs["json"]["messages"]
+            system_blob = "\n".join(m["content"] for m in sent_messages if m["role"] == "system")
+            self.assertIn('"owner_name": "Benaya"', system_blob)
+            self.assertIn('"owner_age": "22"', system_blob)
+            self.assertNotIn("PT Rahasia", system_blob)
+            self.assertIn("English", system_blob)
+
+        self.assertEqual(
+            xeno.handle_memory_command(xeno.OWNER_NUMBER, "xeno lupa umur"),
+            "Oke, memory umur lu gue hapus.",
+        )
+
+    def test_logs_endpoint_requires_token_on_remote(self):
+        xeno.append_log("Baris log tes")
+        res_remote_denied = self.client.get("/logs", environ_base={"REMOTE_ADDR": "192.168.1.50"})
+        self.assertEqual(res_remote_denied.status_code, 401)
+
+        res_remote_ok = self.client.get(
+            "/logs?limit=10",
+            headers={"X-Xeno-Token": "secret-test-token"},
+            environ_base={"REMOTE_ADDR": "192.168.1.50"},
+        )
+        self.assertEqual(res_remote_ok.status_code, 200)
+        self.assertTrue(any("Baris log tes" in line for line in res_remote_ok.get_json()["logs"]))
 
 
 if __name__ == "__main__":

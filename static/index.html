@@ -26,23 +26,51 @@
   button:hover { border-color: var(--accent); }
   #mic.on { background: #da3633; border-color: #da3633; animation: pulse 1s infinite; }
   #speak.off { opacity: .45; }
+  #previewBar { display: none; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--line); background: var(--panel); }
+  #previewBar.show { display: flex; }
+  #previewImg { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+  #previewName { flex: 1; font-size: 13px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #clearImg { padding: 4px 10px; font-size: 13px; }
+  .msg img.thumb { display: block; max-width: 240px; max-height: 220px; border-radius: 10px; margin-bottom: 6px; object-fit: cover; }
+  #logPanel { display: none; flex-direction: column; border-bottom: 1px solid var(--line); background: #090d13; max-height: 240px; }
+  #logPanel.open { display: flex; }
+  #logPanelHead { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--dim); }
+  #logContent { margin: 0; padding: 10px 14px; overflow-y: auto; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; line-height: 1.45; color: #9ecbff; white-space: pre-wrap; word-break: break-word; }
+  #toggleLogs.on { border-color: var(--accent); color: var(--accent); }
   @keyframes pulse { 50% { opacity: .65; } }
 </style>
 </head>
 <body>
 <header>
   <h1>XENO</h1>
-  <div style="display:flex;align-items:center;gap:12px">
+  <div style="display:flex;align-items:center;gap:10px">
+    <button id="toggleLogs" type="button" title="Tampilkan panel log server" style="padding:4px 10px;font-size:12px">Log</button>
     <button id="install" hidden title="Pasang Xeno di perangkat">Pasang</button>
     <span id="status">siap</span>
   </div>
 </header>
 
+<section id="logPanel" aria-label="Log Server">
+  <div id="logPanelHead">
+    <span>Log Server Live (auto-refresh 2 dtk)</span>
+    <button id="refreshLogs" type="button" style="padding:2px 8px;font-size:11px">Refresh</button>
+  </div>
+  <pre id="logContent">Memuat log...</pre>
+</section>
+
 <div id="log"></div>
 
+<div id="previewBar">
+  <img id="previewImg" alt="Preview">
+  <span id="previewName"></span>
+  <button id="clearImg" type="button" title="Hapus gambar">×</button>
+</div>
+
 <div id="bar">
+  <input id="imageInput" type="file" accept="image/*" hidden>
+  <button id="imgBtn" type="button" title="Kirim gambar">Foto</button>
   <button id="mic" title="Tekan, lalu bicara">Mic</button>
-  <input id="input" placeholder="Ketik atau tekan Mic lalu bicara..." autocomplete="off">
+  <input id="input" placeholder="Ketik, tempel link, atau kirim foto..." autocomplete="off">
   <button id="send">Kirim</button>
   <button id="speak" title="Suara balasan">Suara</button>
 </div>
@@ -55,9 +83,21 @@ const micBtn = document.getElementById("mic");
 const speakBtn = document.getElementById("speak");
 const statusEl = document.getElementById("status");
 const installBtn = document.getElementById("install");
+const imageInput = document.getElementById("imageInput");
+const imgBtn = document.getElementById("imgBtn");
+const previewBar = document.getElementById("previewBar");
+const previewImg = document.getElementById("previewImg");
+const previewName = document.getElementById("previewName");
+const clearImgBtn = document.getElementById("clearImg");
+const toggleLogsBtn = document.getElementById("toggleLogs");
+const logPanel = document.getElementById("logPanel");
+const logContent = document.getElementById("logContent");
+const refreshLogsBtn = document.getElementById("refreshLogs");
 
 let speakEnabled = true;
 let listening = false;
+let pendingImage = null;
+let logTimer = null;
 
 // ---------- Instalasi PWA ----------
 let installPrompt = null;
@@ -99,10 +139,21 @@ function saveToken(t) {
   } catch (e) {}
 }
 
-function addMsg(text, cls) {
+function addMsg(text, cls, imageDataUrl) {
   const div = document.createElement("div");
   div.className = "msg " + cls;
-  div.textContent = text;
+  if (imageDataUrl) {
+    const img = document.createElement("img");
+    img.className = "thumb";
+    img.src = imageDataUrl;
+    img.alt = "Gambar kiriman";
+    div.appendChild(img);
+  }
+  if (text) {
+    const span = document.createElement("span");
+    span.textContent = text;
+    div.appendChild(span);
+  }
   log.appendChild(div);
   log.scrollTop = log.scrollHeight;
   return div;
@@ -110,22 +161,119 @@ function addMsg(text, cls) {
 
 function setStatus(t) { statusEl.textContent = t; }
 
+function clearPendingImage() {
+  pendingImage = null;
+  imageInput.value = "";
+  previewImg.src = "";
+  previewName.textContent = "";
+  previewBar.classList.remove("show");
+}
+
+function fileToImagePayload(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Gagal membaca gambar"));
+    reader.onload = () => {
+      const dataUrl = reader.result;
+      const img = new Image();
+      img.onerror = () => {
+        const idx = dataUrl.indexOf(",");
+        resolve({
+          mime_type: file.type || "image/jpeg",
+          data: idx >= 0 ? dataUrl.slice(idx + 1) : dataUrl,
+          previewUrl: dataUrl
+        });
+      };
+      img.onload = () => {
+        const maxSide = 1440;
+        let { width, height } = img;
+        if (width > maxSide || height > maxSide) {
+          const ratio = Math.min(maxSide / width, maxSide / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, width, height);
+        const outMime = file.type === "image/png" && file.size < 1024 * 1024 ? "image/png" : "image/jpeg";
+        const compressedUrl = canvas.toDataURL(outMime, 0.85);
+        const comma = compressedUrl.indexOf(",");
+        resolve({
+          mime_type: outMime,
+          data: compressedUrl.slice(comma + 1),
+          previewUrl: compressedUrl
+        });
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function attachImageFile(file) {
+  if (!file || !file.type.startsWith("image/")) {
+    addMsg("Pilih file gambar yang valid (JPG, PNG, WebP, GIF).", "sys");
+    return;
+  }
+  try {
+    setStatus("menyiapkan gambar...");
+    pendingImage = await fileToImagePayload(file);
+    previewImg.src = pendingImage.previewUrl;
+    previewName.textContent = file.name || "gambar";
+    previewBar.classList.add("show");
+  } catch (err) {
+    addMsg("Gagal memproses gambar.", "sys");
+  }
+  setStatus("siap");
+}
+
+imgBtn.onclick = () => imageInput.click();
+clearImgBtn.onclick = clearPendingImage;
+imageInput.onchange = (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (file) attachImageFile(file);
+};
+input.addEventListener("paste", (e) => {
+  const items = e.clipboardData && e.clipboardData.items;
+  if (!items) return;
+  for (const item of items) {
+    if (item.type.startsWith("image/")) {
+      const file = item.getAsFile();
+      if (file) {
+        e.preventDefault();
+        attachImageFile(file);
+      }
+      break;
+    }
+  }
+});
+
 // ---------- Kirim ke Xeno (endpoint /message) ----------
-function postMessage(text) {
+function postMessage(text, images) {
+  const payload = { from: WEB_SENDER_ID, text };
+  if (images && images.length) {
+    payload.images = images.map(({ mime_type, data }) => ({ mime_type, data }));
+  }
   return fetch("/message", {
     method: "POST",
     headers: authHeaders(),
-    body: JSON.stringify({ from: WEB_SENDER_ID, text })
+    body: JSON.stringify(payload)
   });
 }
 
 async function sendToXeno(text) {
   text = text.trim();
-  if (!text) return;
-  addMsg(text, "user");
+  const imgToSend = pendingImage;
+  if (!text && !imgToSend) return;
+
+  const images = imgToSend ? [imgToSend] : [];
+  addMsg(text || "(Analisa gambar)", "user", imgToSend ? imgToSend.previewUrl : null);
+  clearPendingImage();
   setStatus("Xeno berpikir...");
   try {
-    let res = await postMessage(text);
+    let res = await postMessage(text, images);
 
     if (res.status === 401) {
       const t = prompt("Masukkan token akses Xeno:");
@@ -135,7 +283,7 @@ async function sendToXeno(text) {
         return;
       }
       saveToken(t.trim());
-      res = await postMessage(text);
+      res = await postMessage(text, images);
 
       if (res.status === 401) {
         saveToken("");
@@ -250,6 +398,37 @@ if (!SR) {
     if (listening) recog.stop(); else recog.start();
   };
 }
+
+// ---------- Panel Log Live ----------
+async function fetchServerLogs() {
+  try {
+    const res = await fetch("/logs?limit=120", { headers: authHeaders() });
+    if (res.status === 401) {
+      logContent.textContent = "Masukkan token akses dengan mengirim pesan pertama kali untuk melihat log.";
+      return;
+    }
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    const lines = data.logs || [];
+    logContent.textContent = lines.length ? lines.join("\n") : "(Belum ada log tercatat)";
+    logContent.scrollTop = logContent.scrollHeight;
+  } catch (err) {
+    logContent.textContent = "Gagal memuat log server.";
+  }
+}
+
+toggleLogsBtn.onclick = () => {
+  const isOpen = logPanel.classList.toggle("open");
+  toggleLogsBtn.classList.toggle("on", isOpen);
+  if (isOpen) {
+    fetchServerLogs();
+    logTimer = setInterval(fetchServerLogs, 2000);
+  } else if (logTimer) {
+    clearInterval(logTimer);
+    logTimer = null;
+  }
+};
+refreshLogsBtn.onclick = fetchServerLogs;
 
 // ---------- Input teks ----------
 document.getElementById("send").onclick = () => { sendToXeno(input.value); input.value = ""; };
