@@ -1,4 +1,4 @@
-# XenoAI V1.9.1.3
+# XenoAI V1.9.1.4
 
 XenoAI memakai Flask untuk backend dan menyediakan antarmuka WhatsApp serta Web PWA. Mode PC mendukung Ollama. Server VM dan Termux dapat memakai provider AI cloud. Data memory disimpan di `XenoMemory.json` pada mesin yang menjalankan backend.
 
@@ -37,7 +37,7 @@ Perintah memory menerima sapaan, imbuhan seperti `ingetin` dan `lupain`, serta k
 
 XenoAI mengikuti bahasa pesan sesuai kemampuan model yang aktif. Pilih **Bahasa mikrofon** sebelum bicara di Web PWA. Transkripsi suara memakai kemampuan browser.
 
-Untuk membuka ringkasan guest, gunakan akun WhatsApp owner di chat pribadi. Contoh pertanyaan `Xeno, Guest 1 lagi bahas apa?`. XenoAI menyimpan kategori terakhir di RAM selama sesi server, dengan label sesuai urutan guest yang masuk. Data ringkasan berisi kategori topik, tanpa nomor atau isi percakapan.
+Untuk membuka ringkasan guest, gunakan akun WhatsApp owner di chat pribadi. Gunakan nomor, misalnya `Xeno, 081200000042 sedang bahas apa?`, atau label seperti `Xeno, Guest 1 lagi bahas apa?`. Untuk nomor Indonesia, format `08...`, `628...`, dan `+628...` didukung. XenoAI menyimpan kategori terakhir di RAM selama sesi server, dengan label sesuai urutan guest yang masuk. Data ringkasan berisi kategori topik, tanpa nomor atau isi percakapan.
 
 Pada VM, atur `XENO_WA_BRIDGE_TOKEN` dengan nilai acak yang sama untuk backend dan bridge. `XENO_OWNER_NUMBER` menentukan JID akun owner. Bila owner memiliki identitas nomor alternatif yang terverifikasi, atur `XENO_OWNER_WHATSAPP_PN` dengan JID nomornya. Restart kedua layanan setelah memperbarui konfigurasi.
 

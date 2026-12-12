@@ -1437,11 +1437,18 @@ def message():
         for sender in (from_number, alternate_sender)
     )
 
-    topic_reply = guest_topics.reply(text, verified_owner)
+    topic_reply = guest_topics.reply(
+        text,
+        verified_owner,
+        lookup_possible=data.get("wa_topic_lookup") is True,
+        lookup_lid=data.get("wa_topic_lid"),
+    )
+    if isinstance(topic_reply, dict):
+        return jsonify(topic_reply)
     if topic_reply is not None:
         return jsonify({"reply": topic_reply})
     if verified_direct_chat and not verified_owner and text.strip():
-        guest_topics.record(canonical_guest_id(from_number, alternate_sender), text)
+        guest_topics.record(from_number, text, alternate_sender)
 
     # --------------------------------------
     # PESAN DARI ANTARMUKA WEB = OWNER

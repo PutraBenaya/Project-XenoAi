@@ -542,6 +542,7 @@ async function startXeno() {
                 const payload = {
                     from: from,
                     wa_sender_alt: message.key.remoteJidAlt,
+                    wa_topic_lookup: true,
                     text: nickname?.text ?? text
                 };
 
@@ -549,8 +550,21 @@ async function startXeno() {
                     payload.images = images;
                 }
 
-                const result =
-                    await sendToPython(payload);
+                let result = await sendToPython(payload);
+                if (result.lookup_phone) {
+                    let guestLid = null;
+                    try {
+                        const mapping = await sock.signalRepository?.lidMapping?.getLIDsForPNs?.([result.lookup_phone]);
+                        guestLid = mapping?.[0]?.lid ?? null;
+                    } catch {
+                        // The backend gives the same no-activity response for an unavailable mapping.
+                    }
+                    result = await sendToPython({
+                        ...payload,
+                        wa_topic_lookup: false,
+                        wa_topic_lid: guestLid
+                    });
+                }
 
 
                 // ==================================

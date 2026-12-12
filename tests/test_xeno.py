@@ -544,6 +544,38 @@ class XenoTestCase(unittest.TestCase):
             self.assertEqual(alternate_free, answer)
             self.assertEqual(mock_reply.call_count, 1)
 
+    def test_guest_topic_by_phone_only_resolves_for_verified_owner(self):
+        topics = xeno.GuestTopics()
+        topics.record("12025550131@lid", "Bahas mobil", "6281200000042@s.whatsapp.net")
+        topics.record("12025550132@lid", "Bahas resep makanan")
+        question = "Xeno, 0812 0000-0042 sedang bahas apa?"
+        with patch.object(xeno, "guest_topics", topics), patch.object(xeno, "WA_BRIDGE_TOKEN", "test-token"):
+            owner = {"from": xeno.OWNER_NUMBER, "wa_topic_lookup": True}
+            headers = {"X-Xeno-Bridge-Token": "test-token"}
+            result = self.client.post("/message", json={**owner, "text": question}).json
+            self.assertIn("hanya tersedia", result["reply"])
+            self.assertNotIn("lookup_phone", result)
+
+            answer = self.client.post("/message", headers=headers, json={**owner, "text": question}).json
+            self.assertIn("mobil dan otomotif", answer["reply"])
+            self.assertNotIn("0042", answer["reply"])
+
+            lid_only = {**owner, "text": "Xeno, apa topik nomor +6281200000043?"}
+            request = self.client.post("/message", headers=headers, json=lid_only).json
+            self.assertEqual(request, {"lookup_phone": "6281200000043@s.whatsapp.net"})
+            resolved = self.client.post("/message", headers=headers, json={
+                **lid_only, "wa_topic_lookup": False, "wa_topic_lid": "12025550132@lid",
+            }).json
+            self.assertIn("makanan dan minuman", resolved["reply"])
+
+            missing = self.client.post("/message", headers=headers, json={
+                **lid_only, "wa_topic_lookup": False, "wa_topic_lid": None,
+            }).json
+            self.assertIn("Belum ada aktivitas", missing["reply"])
+
+        self.assertIn("mobil dan otomotif", topics.reply("Guest 1 lagi bahas apa?", True))
+        self.assertIsNone(topics.reply("Kalau aku telepon 081200000042, apa yang harus aku bahas?", True))
+
     def test_guest_topics_ignores_regular_chat_and_keeps_only_last_category(self):
         topics = xeno.GuestTopics()
         self.assertIsNone(topics.reply("Aku guest baru dan kita bisa ngobrol tentang mobil.", True))

@@ -7,6 +7,14 @@ from threading import Lock
 
 DIRECT_ID = re.compile(r"\d+(?::\d+)?@(?:lid|s\.whatsapp\.net)")
 GUEST_SELECTOR = re.compile(r"\bguest\s*#?\s*([1-9]\d{0,8})\b", re.IGNORECASE)
+PHONE_SELECTOR = re.compile(r"(?<![\w+])(?:\+?[1-9]|0)(?:[ -]?[0-9]){7,14}(?![ -]?\d)")
+PHONE_TOPIC_PREFIX = re.compile(
+    r"\b(?:topik|obrolan|pembahasan)(?:\s+(?:terakhir|dari|nomor|wa|whatsapp)){0,3}\s*$", re.IGNORECASE,
+)
+PHONE_TOPIC_SUFFIX = re.compile(
+    r"^[\s,:-]*(?:(?:itu|tersebut|lagi|sedang|terakhir|apa yang)\s+)*(?:bahas|dibahas|membahas|ngobrol|bicara)\b",
+    re.IGNORECASE,
+)
 GUEST_REFERENCE = re.compile(r"\bguests?(?=\b|\d)", re.IGNORECASE)
 TOPIC_WORD = re.compile(
     r"\b(?:topik|bahas\w*|dibahas|membahas|obrolan|ngobrol|bicara|bicarakan|dibicarakan|"
@@ -52,6 +60,13 @@ def canonical_guest_id(primary, alternate):
     return f"{user.split(':', 1)[0]}@{domain}"
 
 
+def phone_jid(value):
+    digits = re.sub(r"[+ -]", "", value)
+    if digits.startswith("0"):
+        digits = "62" + digits[1:]
+    return digits + "@s.whatsapp.net"
+
+
 class GuestTopics:
     """Tracks only the last detected category per guest, bounded to this process."""
 
@@ -60,7 +75,13 @@ class GuestTopics:
         self._label_ids = count(1)
         self._lock = Lock()
 
-    def record(self, sender, text):
+    def record(self, sender, text, alternate=None):
+        sender_key = canonical_guest_id(sender, alternate)
+        phone = next((
+            canonical_guest_id(value, None)
+            for value in (sender, alternate)
+            if is_direct_whatsapp_id(value) and value.endswith("@s.whatsapp.net")
+        ), None)
         words = set(re.findall(r"[^\W_]+", text.casefold()))
         scores = {
             topic: len(words & terms) + sum(phrase in text for phrase in SCRIPT_TOPIC_TERMS.get(topic, ()))
@@ -68,21 +89,58 @@ class GuestTopics:
         }
         category = max(scores, key=scores.get)
         with self._lock:
-            guest = self._guests.pop(sender, None)
-            label, previous_topic = guest if guest is not None else (next(self._label_ids), None)
-            self._guests[sender] = (label, category if scores[category] else previous_topic)
+            guest = self._guests.pop(sender_key, None)
+            if phone:
+                previous_key = next((key for key, entry in self._guests.items() if entry[2] == phone), None)
+                if previous_key is not None:
+                    previous = self._guests.pop(previous_key)
+                    if guest is None:
+                        guest = previous
+                    if previous_key.endswith("@lid"):
+                        sender_key = previous_key
+            label, previous_topic, previous_phone = (
+                guest if guest is not None else (next(self._label_ids), None, None)
+            )
+            self._guests[sender_key] = (
+                label, category if scores[category] else previous_topic, phone or previous_phone,
+            )
             if len(self._guests) > 100:
                 self._guests.popitem(last=False)
 
-    def reply(self, text, verified_owner):
-        if not (GUEST_REFERENCE.search(text) and TOPIC_WORD.search(text) and TOPIC_REQUEST.search(text)):
+    def reply(self, text, verified_owner, *, lookup_possible=False, lookup_lid=None):
+        phone_match = next((
+            match for match in PHONE_SELECTOR.finditer(text)
+            if PHONE_TOPIC_PREFIX.search(text[:match.start()]) or PHONE_TOPIC_SUFFIX.match(text[match.end():])
+        ), None)
+        if not ((phone_match or GUEST_REFERENCE.search(text)) and TOPIC_WORD.search(text) and TOPIC_REQUEST.search(text)):
             return None
         if not verified_owner:
             return "Ringkasan topik guest hanya tersedia untuk Benaya lewat akun WhatsApp owner."
 
+        if phone_match:
+            number = phone_jid(phone_match[0])
+            resolved_lid = (
+                canonical_guest_id(lookup_lid, None)
+                if is_direct_whatsapp_id(lookup_lid) and lookup_lid.endswith("@lid")
+                else None
+            )
+            with self._lock:
+                guest = self._guests.get(resolved_lid) if resolved_lid else None
+                if guest is None:
+                    guest = next((item for item in self._guests.values() if item[2] == number), None)
+            if guest:
+                _, topic, _ = guest
+                return (
+                    f"Topik terakhir nomor itu adalah {topic}."
+                    if topic else "Topik dari nomor itu belum teridentifikasi."
+                )
+            if lookup_possible:
+                return {"lookup_phone": number}
+            return "Belum ada aktivitas dari nomor itu dalam sesi ini."
+
         selector = GUEST_SELECTOR.search(text)
         with self._lock:
-            guests = sorted(self._guests.values())
+            guests = sorted((label, topic) for label, topic, _ in self._guests.values())
         if selector:
             selected = int(selector[1])
             for label, topic in guests:
