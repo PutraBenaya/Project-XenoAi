@@ -4,7 +4,7 @@
 
 **Asisten AI pribadi untuk WhatsApp dan Web PWA. XenoAI berjalan di server VM Ubuntu, PC Windows dengan Ollama, atau Android lewat Termux.**
 
-[![Version](https://img.shields.io/badge/Version-v1.9.0-blue?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.0)
+[![Version](https://img.shields.io/badge/Version-v1.9.1-blue?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1)
 [![Next](https://img.shields.io/badge/Target-v2.0-purple?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases)
 [![WhatsApp](https://img.shields.io/badge/WhatsApp-Baileys-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)](https://github.com/WhiskeySockets/Baileys)
 [![Backend](https://img.shields.io/badge/Backend-Python%20Flask-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://flask.palletsprojects.com/)
@@ -20,7 +20,7 @@
 
 **V1.9** menambahkan deployment di server XenoAI pada VM Ubuntu 24.04 LTS. Backend Flask dan bridge WhatsApp berjalan sebagai layanan `systemd` dan dimulai saat VM menyala. Mode PC dengan Ollama dan mode Android dengan Termux tetap tersedia.
 
-## Arsitektur Sistem (V1.9)
+## Arsitektur Sistem (V1.9.1)
 
 ```mermaid
 flowchart LR
@@ -46,7 +46,7 @@ flowchart LR
 
 ---
 
-## Fitur Utama (V1.9)
+## Fitur Utama (V1.9.1)
 
 | Komponen | Deskripsi |
 | :--- | :--- |
@@ -56,6 +56,7 @@ flowchart LR
 | **Bilingual Otomatis** | Membalas dalam bahasa Inggris bila user menulis dalam bahasa Inggris, dan bahasa Indonesia bila user memakai bahasa Indonesia. |
 | **Privasi Owner Seimbang** | `GUEST` bisa mengetahui info dasar owner seperlunya (nama & umur bila diisi), namun tetap dilarang mengakses IP, server URL, token, API key, JID/nomor, tempat kerja, kampus, maupun catatan pribadi. |
 | **Web PWA + Live Log** | Dapat dipasang di HP/PC dan dipantau lewat tombol **Log** (`GET /logs`) dengan proteksi header `X-Xeno-Token`. |
+| **Panggilan keluarga di WhatsApp** | XenoAI dapat menerima panggilan seperti Mama atau Mami dari nomor yang dikonfigurasi. Pengirim lain mendapat koreksi identitas yang sopan. |
 | **Server VM Ubuntu** | Backend Flask dan bridge WhatsApp berjalan sebagai dua layanan `systemd` di VM yang sama. |
 | **Termux Mobile Mode** | Siap jalan langsung di HP Android lewat [`start_termux.sh`](start_termux.sh) dan [`requirements.txt`](requirements.txt) tanpa dependensi berat. |
 
@@ -171,7 +172,8 @@ python -m unittest discover -s tests -v
 | **v1.7.0** | Released | Penambahan `XenoMemory.json` terstruktur (`name`, `work`, `education`), *Context/Mood Detection*, dan perbaikan parser `.startswith()`. | [`v1.7.0`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.7.0) • [Doc V1.7](docs/XenoAi%20V1.7.docx) |
 | **v1.8.0** | Released | Web PWA (*push-to-talk* & TTS fallback), PC commands terbatas, Tavily web search, multi-provider AI (`ollama`/`gemini`/`openai_compat`), mode Termux HP, dan 12 unit test. | [`v1.8.0`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.8.0) • [XENOAI.md](XENOAI.md) |
 | **v1.8.1** | Released | Analisa link (`link_analyzer.py`), analisa gambar Web UI & WhatsApp, balasan bilingual EN/ID, privasi owner seimbang (`umur`), panel log live (`/logs`), `fetchLatestBaileysVersion`, dan 18 unit test. | [`v1.8.1`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.8.1) • [XENOAI.md](XENOAI.md) |
-| **v1.9.0** | Latest | Deployment XenoAI di server VM Ubuntu dengan backend Flask dan bridge WhatsApp sebagai layanan `systemd`. | [`v1.9.0`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.0) |
+| **v1.9.0** | Released | Deployment XenoAI di server VM Ubuntu dengan backend Flask dan bridge WhatsApp sebagai layanan `systemd`. | [`v1.9.0`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.0) |
+| **v1.9.1** | Latest | Panggilan keluarga untuk nomor yang dikonfigurasi dalam chat pribadi WhatsApp. | [`v1.9.1`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1) |
 | **v2.0.0** | Next | Analisa video, penyempurnaan schema memory, parser bahasa lebih fleksibel, HTTPS tepercaya untuk HP, dan perluasan integrasi perangkat. | — |
 
 ### Roadmap Menuju V2.0

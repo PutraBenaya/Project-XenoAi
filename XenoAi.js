@@ -6,7 +6,10 @@ const {
     fetchLatestBaileysVersion
 } = require("@whiskeysockets/baileys");
 
+const { familyNicknameAction, readFamilyNicknameConfig } = require("./family_nickname");
+
 const MAX_WA_IMAGE_BYTES = 6 * 1024 * 1024;
+const familyNicknameConfig = readFamilyNicknameConfig(process.env);
 
 function unwrapMessageContent(content) {
     if (!content) return null;
@@ -255,6 +258,13 @@ async function startXeno() {
             // ==================================
 
             if (connection === "open") {
+                const lidMapping = sock.signalRepository?.lidMapping;
+                if (familyNicknameConfig.phones.size && lidMapping?.getLIDsForPNs) {
+                    const phoneJids = Array.from(familyNicknameConfig.phones, phone => phone + "@s.whatsapp.net");
+                    void lidMapping.getLIDsForPNs(phoneJids).catch(() => {
+                        console.warn("Pemetaan nomor WhatsApp untuk panggilan keluarga belum tersedia.");
+                    });
+                }
 
                 console.log(
                     "\nXeno berhasil terhubung ke WhatsApp!\n"
@@ -517,9 +527,19 @@ async function startXeno() {
                 );
 
 
+                const nickname = await familyNicknameAction(
+                    text, message.key, familyNicknameConfig, sock.signalRepository?.lidMapping
+                );
+                const nicknameReply = nickname?.correction ||
+                    (!nickname?.text && images.length === 0 ? nickname?.greeting : null);
+                if (nicknameReply) {
+                    await sock.sendMessage(from, { text: nicknameReply });
+                    return;
+                }
+
                 const payload = {
                     from: from,
-                    text: text
+                    text: nickname?.text ?? text
                 };
 
                 if (images.length > 0) {

@@ -1,4 +1,4 @@
-# XenoAI V1.9
+# XenoAI V1.9.1
 
 XenoAI memakai Flask untuk backend dan menyediakan antarmuka WhatsApp serta Web PWA. Mode PC mendukung Ollama. Server VM dan Termux dapat memakai provider AI cloud. Data memory disimpan di `XenoMemory.json` pada mesin yang menjalankan backend.
 
@@ -24,6 +24,12 @@ curl --fail --silent --output /dev/null http://127.0.0.1:5000/
 ```
 
 Backend mendengarkan di loopback VM pada `127.0.0.1:5000`. Gunakan SSH tunnel yang sudah diotorisasi untuk membuka Web PWA dari luar VM. Jika akun WhatsApp perlu ditautkan ulang, gunakan QR dari bridge dan pindai lewat menu **Perangkat tertaut**. Simpan konfigurasi, data memory, dan sesi WhatsApp di VM.
+
+## Panggilan keluarga di WhatsApp
+
+Atur `XENO_FAMILY_NICKNAME_NUMBERS` sebagai daftar nomor yang dipisah koma di konfigurasi privat yang dimuat bridge WhatsApp. Gunakan `XENO_FAMILY_NICKNAME_CORRECTION` untuk pesan koreksi pengirim lain. Aturan ini berlaku untuk chat pribadi. Nomor yang dikenali boleh memanggil XenoAI dengan panggilan keluarga sambil melanjutkan percakapan seperti biasa.
+
+Muat ulang `xeno-bridge.service` setelah memperbarui pengaturan. Tes aturan dengan `node --test tests/test_family_nickname.js`.
 
 ## Menjalankan di PC Windows
 
