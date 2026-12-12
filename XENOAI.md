@@ -1,6 +1,6 @@
-# XenoAI
+# XenoAI V1.9
 
-XenoAI saat ini memakai Flask + Ollama untuk AI Core, browser sebagai antarmuka PC/HP, dan push-to-talk dari browser yang mendukung Web Speech API. Data memory disimpan lokal di `XenoMemory.json`.
+XenoAI memakai Flask untuk backend dan menyediakan antarmuka WhatsApp serta Web PWA. Mode PC mendukung Ollama. Server VM dan Termux dapat memakai provider AI cloud. Data memory disimpan di `XenoMemory.json` pada mesin yang menjalankan backend.
 
 ## Perintah PC yang tersedia
 
@@ -14,7 +14,18 @@ Kirim salah satu perintah ini dari chat web yang dibuka di PC:
 
 Hanya aplikasi di daftar tersebut yang bisa dibuka. Teks dari model tidak dieksekusi sebagai perintah terminal.
 
-## Menjalankan
+## Menjalankan di server VM Ubuntu
+
+Server XenoAI menggunakan Ubuntu 24.04 LTS. Layanan `xeno-backend.service` menjalankan Flask dan Web PWA. Layanan `xeno-bridge.service` menjalankan bridge WhatsApp di VM yang sama. Keduanya dikelola `systemd` dan dikonfigurasi untuk mulai saat VM menyala.
+
+```bash
+systemctl is-active xeno-backend.service xeno-bridge.service
+curl --fail --silent --output /dev/null http://127.0.0.1:5000/
+```
+
+Backend mendengarkan di loopback VM pada `127.0.0.1:5000`. Gunakan SSH tunnel yang sudah diotorisasi untuk membuka Web PWA dari luar VM. Jika akun WhatsApp perlu ditautkan ulang, gunakan QR dari bridge dan pindai lewat menu **Perangkat tertaut**. Simpan konfigurasi, data memory, dan sesi WhatsApp di VM.
+
+## Menjalankan di PC Windows
 
 1. Jalankan Ollama dan pastikan model yang ditentukan di `webhook_xeno.py` sudah tersedia.
 2. Dari folder proyek, aktifkan environment Python yang memiliki dependensi backend, lalu jalankan `python webhook_xeno.py`.

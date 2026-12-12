@@ -2,9 +2,9 @@
 
 # Project-XenoAi
 
-**Personal AI Assistant untuk WhatsApp & Web PWA — berjalan lokal di PC (Ollama) maupun mandiri di HP Android (Termux + Cloud AI).**
+**Asisten AI pribadi untuk WhatsApp dan Web PWA. XenoAI berjalan di server VM Ubuntu, PC Windows dengan Ollama, atau Android lewat Termux.**
 
-[![Version](https://img.shields.io/badge/Version-v1.8.1-blue?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.8.1)
+[![Version](https://img.shields.io/badge/Version-v1.9.0-blue?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.0)
 [![Next](https://img.shields.io/badge/Target-v2.0-purple?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases)
 [![WhatsApp](https://img.shields.io/badge/WhatsApp-Baileys-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)](https://github.com/WhiskeySockets/Baileys)
 [![Backend](https://img.shields.io/badge/Backend-Python%20Flask-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://flask.palletsprojects.com/)
@@ -16,9 +16,11 @@
 
 ## Tentang Proyek
 
-**XenoAi** adalah asisten AI pribadi yang awalnya dibangun untuk WhatsApp dan kini dilengkapi antarmuka **Web PWA** (*push-to-talk*, kirim/paste gambar, & live log panel). Pada **v1.8.1**, XenoAi mendukung analisa link (YouTube, TikTok, Instagram, web), analisa gambar multimodal, balasan bilingual (Indonesia/Inggris), serta mode ganda: lokal di PC (**Ollama `qwen3:8b`**) maupun ringan di HP Android lewat **Termux** (**Gemini / OpenAI-compatible API**).
+**XenoAI** adalah asisten AI pribadi dengan antarmuka WhatsApp dan Web PWA. Fitur utamanya mencakup analisis tautan dan gambar, balasan bilingual, *push-to-talk*, dan panel log.
 
-## Arsitektur Sistem (V1.8.1)
+**V1.9** menambahkan deployment di server XenoAI pada VM Ubuntu 24.04 LTS. Backend Flask dan bridge WhatsApp berjalan sebagai layanan `systemd` dan dimulai saat VM menyala. Mode PC dengan Ollama dan mode Android dengan Termux tetap tersedia.
+
+## Arsitektur Sistem (V1.9)
 
 ```mermaid
 flowchart LR
@@ -44,7 +46,7 @@ flowchart LR
 
 ---
 
-## Fitur Utama (V1.8.1)
+## Fitur Utama (V1.9)
 
 | Komponen | Deskripsi |
 | :--- | :--- |
@@ -54,6 +56,7 @@ flowchart LR
 | **Bilingual Otomatis** | Membalas dalam bahasa Inggris bila user menulis dalam bahasa Inggris, dan bahasa Indonesia bila user memakai bahasa Indonesia. |
 | **Privasi Owner Seimbang** | `GUEST` bisa mengetahui info dasar owner seperlunya (nama & umur bila diisi), namun tetap dilarang mengakses IP, server URL, token, API key, JID/nomor, tempat kerja, kampus, maupun catatan pribadi. |
 | **Web PWA + Live Log** | Dapat dipasang di HP/PC dan dipantau lewat tombol **Log** (`GET /logs`) dengan proteksi header `X-Xeno-Token`. |
+| **Server VM Ubuntu** | Backend Flask dan bridge WhatsApp berjalan sebagai dua layanan `systemd` di VM yang sama. |
 | **Termux Mobile Mode** | Siap jalan langsung di HP Android lewat [`start_termux.sh`](start_termux.sh) dan [`requirements.txt`](requirements.txt) tanpa dependensi berat. |
 
 ### Perintah Chat
@@ -97,7 +100,20 @@ Project-XenoAi/
 
 ## Cara Menjalankan
 
-### 1. Mode PC (Ollama Lokal)
+### 1. Server XenoAI (VM Ubuntu)
+
+VM menjalankan `xeno-backend.service` untuk backend Flask dan Web PWA, serta `xeno-bridge.service` untuk WhatsApp. Bridge mengakses backend melalui `127.0.0.1:5000` di dalam VM. Pada instalasi VirtualBox, host fisik dan VM perlu tetap menyala agar layanan tersedia.
+
+Jalankan pengecekan berikut dari dalam VM.
+
+```bash
+systemctl is-active xeno-backend.service xeno-bridge.service
+curl --fail --silent --output /dev/null http://127.0.0.1:5000/
+```
+
+Lihat [panduan server VM](XENOAI.md#menjalankan-di-server-vm-ubuntu) untuk akses Web PWA dan pengelolaan sesi WhatsApp.
+
+### 2. Mode PC (Ollama Lokal)
 
 ```bash
 pip install -r requirements.txt
@@ -115,7 +131,7 @@ node XenoAi.js
 
 Buka `http://127.0.0.1:5000` di browser PC.
 
-### 2. Mode HP Android (Termux, tanpa menyalakan laptop)
+### 3. Mode HP Android (Termux, tanpa menyalakan laptop)
 
 ```bash
 pkg update && pkg upgrade -y
@@ -154,7 +170,8 @@ python -m unittest discover -s tests -v
 | **v1.0.0** | Released | Migrasi dari OpenWA & Gemini ke Baileys + Flask + Ollama (`qwen3:8b`), sistem `OWNER`/`GUEST`, dan filter pesan lama. | [`v1.0.0`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.0.0) • [Doc V1.0](docs/Xeno%20AI%20Project%20Documentation%20v1.0.docx) |
 | **v1.7.0** | Released | Penambahan `XenoMemory.json` terstruktur (`name`, `work`, `education`), *Context/Mood Detection*, dan perbaikan parser `.startswith()`. | [`v1.7.0`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.7.0) • [Doc V1.7](docs/XenoAi%20V1.7.docx) |
 | **v1.8.0** | Released | Web PWA (*push-to-talk* & TTS fallback), PC commands terbatas, Tavily web search, multi-provider AI (`ollama`/`gemini`/`openai_compat`), mode Termux HP, dan 12 unit test. | [`v1.8.0`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.8.0) • [XENOAI.md](XENOAI.md) |
-| **v1.8.1** | Latest | Analisa link (`link_analyzer.py`), analisa gambar Web UI & WhatsApp, balasan bilingual EN/ID, privasi owner seimbang (`umur`), panel log live (`/logs`), `fetchLatestBaileysVersion`, dan 18 unit test. | [`v1.8.1`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.8.1) • [XENOAI.md](XENOAI.md) |
+| **v1.8.1** | Released | Analisa link (`link_analyzer.py`), analisa gambar Web UI & WhatsApp, balasan bilingual EN/ID, privasi owner seimbang (`umur`), panel log live (`/logs`), `fetchLatestBaileysVersion`, dan 18 unit test. | [`v1.8.1`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.8.1) • [XENOAI.md](XENOAI.md) |
+| **v1.9.0** | Latest | Deployment XenoAI di server VM Ubuntu dengan backend Flask dan bridge WhatsApp sebagai layanan `systemd`. | [`v1.9.0`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.0) |
 | **v2.0.0** | Next | Analisa video, penyempurnaan schema memory, parser bahasa lebih fleksibel, HTTPS tepercaya untuk HP, dan perluasan integrasi perangkat. | — |
 
 ### Roadmap Menuju V2.0
@@ -162,6 +179,7 @@ python -m unittest discover -s tests -v
 - [x] Migrasi ke `@whiskeysockets/baileys`, Python Flask, dan AI lokal Ollama (`qwen3:8b`)
 - [x] Structured memory (`name`, `age`, `work`, `education.campus`, `education.major`) & penghapusan field spesifik
 - [x] Web PWA, *push-to-talk*, multi-provider AI, dukungan Termux Android, analisa link, analisa gambar, bilingual, & live log panel
+- [x] Menjalankan XenoAI di server VM Ubuntu dengan layanan `systemd`
 - [ ] Menambahkan analisa video (ekstraksi frame / multimodal video)
 - [ ] Memperluas schema memory (`skills`, `hobby`, `experience`, preferensi)
 - [ ] Melonggarkan parser perintah memory & variasi kata ganti (`halo xeno ...`, `inget`, `gue`/`gua`/`gw`/`aku`/`saya`)
