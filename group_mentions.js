@@ -26,11 +26,16 @@ function readAddressedMessage(chatJid, content, text, ...accounts) {
     const ownUsers = new Set([...ownJids].map(jid => jid.split("@", 1)[0]));
     const caption = text || content.videoMessage?.caption || content.documentMessage?.caption || "";
     const addressedText = caption.replace(
-        /(^|[\s,.;!?])@(\d+)(?![\w@])/gu,
+        /(^|[^\w@])@(\d+)(?![\w@])/gu,
         (mention, prefix, user) => ownUsers.has(user) ? prefix : mention
-    ).trim();
+    );
 
-    return { text: addressedText, isGroup: true };
+    // A reply can carry the bot's JID in metadata without a tag in its own text.
+    if (addressedText === caption) {
+        return null;
+    }
+
+    return { text: addressedText.trim(), isGroup: true };
 }
 
 module.exports = { readAddressedMessage };

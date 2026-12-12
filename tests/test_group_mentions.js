@@ -38,6 +38,31 @@ test("a quoted message with its own mention does not activate a reply", () => {
     assert.equal(readAddressedMessage(group, content, text, bot), null);
 });
 
+test("a reply with the bot listed in metadata still needs its own visible tag", () => {
+    const contextInfo = {
+        stanzaId: "previous-message",
+        participant: "12025550123@s.whatsapp.net",
+        mentionedJid: ["12025550123@s.whatsapp.net", "12025550124@s.whatsapp.net"],
+        quotedMessage: { conversation: "Pesan sebelumnya" }
+    };
+    for (const text of ["Terima kasih", "Terima kasih @12025550124"]) {
+        assert.equal(readAddressedMessage(group, extended(text, contextInfo), text, bot), null);
+    }
+});
+
+test("a reply containing an explicit tag to the bot is processed", () => {
+    const text = "@99999999999 boleh jelaskan lagi?";
+    const content = extended(text, {
+        stanzaId: "previous-message",
+        participant: "12025550124@s.whatsapp.net",
+        mentionedJid: ["99999999999@lid"],
+        quotedMessage: { conversation: "Pesan sebelumnya" }
+    });
+    assert.deepEqual(readAddressedMessage(group, content, text, bot), {
+        text: "boleh jelaskan lagi?", isGroup: true
+    });
+});
+
 test("a real tag can match the bot's phone or LID without its device suffix", () => {
     for (const [id, user] of [
         ["12025550123@s.whatsapp.net", "12025550123"],

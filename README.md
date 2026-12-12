@@ -4,7 +4,7 @@
 
 **Asisten AI pribadi untuk WhatsApp dan Web PWA. XenoAI berjalan di server VM Ubuntu, PC Windows dengan Ollama, atau Android lewat Termux.**
 
-[![Version](https://img.shields.io/badge/Version-v1.9.1.5-blue?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.5)
+[![Version](https://img.shields.io/badge/Version-v1.9.1.5.1-blue?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.5.1)
 [![Next](https://img.shields.io/badge/Target-v2.0-purple?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases)
 [![WhatsApp](https://img.shields.io/badge/WhatsApp-Baileys-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)](https://github.com/WhiskeySockets/Baileys)
 [![Backend](https://img.shields.io/badge/Backend-Python%20Flask-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://flask.palletsprojects.com/)
@@ -20,7 +20,7 @@
 
 **V1.9** menambahkan deployment di server XenoAI pada VM Ubuntu 24.04 LTS. Backend Flask dan bridge WhatsApp berjalan sebagai layanan `systemd` dan dimulai saat VM menyala. Mode PC dengan Ollama dan mode Android dengan Termux tetap tersedia.
 
-## Arsitektur Sistem (V1.9.1.5)
+## Arsitektur Sistem (V1.9.1.5.1)
 
 ```mermaid
 flowchart LR
@@ -46,7 +46,7 @@ flowchart LR
 
 ---
 
-## Fitur Utama (V1.9.1.5)
+## Fitur Utama (V1.9.1.5.1)
 
 | Komponen | Deskripsi |
 | :--- | :--- |
@@ -54,7 +54,7 @@ flowchart LR
 | **Analisa Link** | Otomatis menganalisa link YouTube (oEmbed/metadata/transkrip), TikTok (redirect + oEmbed), Instagram (metadata publik), dan artikel web dengan SSRF guard. |
 | **Analisa Gambar** | Kirim atau paste foto lewat Web UI dan WhatsApp (`imageMessage`) dengan validasi MIME/ukuran (maks. 3 gambar, 6 MB/gambar). |
 | **Percakapan Multibahasa** | Balasan mengikuti bahasa percakapan sesuai kemampuan model, termasuk bahasa Jepang. Bahasa mikrofon Web PWA dapat dipilih berdasarkan dukungan browser. |
-| **Mention di Grup WhatsApp** | Gunakan tag @ akun XenoAI untuk memanggilnya di grup yang diizinkan. Chat pribadi berfungsi seperti biasa. |
+| **Mention di Grup WhatsApp** | Gunakan tag @ akun XenoAI pada pesan baru atau teks reply untuk memanggilnya di grup yang diizinkan. Chat pribadi berfungsi seperti biasa. |
 | **Topik Guest untuk Owner** | Benaya dapat meminta topik terakhir guest melalui chat pribadi WhatsApp yang terverifikasi. Gunakan nomor WhatsApp atau label Guest 1, Guest 2, dan seterusnya pada sesi server aktif. |
 | **Privasi Owner Seimbang** | `GUEST` bisa mengetahui info dasar owner seperlunya (nama & umur bila diisi), namun tetap dilarang mengakses IP, server URL, token, API key, JID/nomor, tempat kerja, kampus, maupun catatan pribadi. |
 | **Web PWA + Live Log** | Dapat dipasang di HP/PC dan dipantau lewat tombol **Log** (`GET /logs`) dengan proteksi header `X-Xeno-Token`. |
@@ -179,7 +179,8 @@ python -m unittest discover -s tests -v
 | **v1.9.1** | Released | Panggilan keluarga untuk nomor yang dikonfigurasi dalam chat pribadi WhatsApp. | [`v1.9.1`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1) |
 | **v1.9.1.3** | Released | Parser memory yang lebih fleksibel, percakapan multibahasa, dan kategori topik guest untuk owner. | [`v1.9.1.3`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.3) |
 | **v1.9.1.4** | Released | Pencarian topik guest berdasarkan nomor WhatsApp untuk akun owner. | [`v1.9.1.4`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.4) |
-| **v1.9.1.5** | Latest | Balasan di grup WhatsApp hanya untuk mention langsung ke akun XenoAI. | [`v1.9.1.5`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.5) |
+| **v1.9.1.5** | Released | Balasan di grup WhatsApp hanya untuk mention langsung ke akun XenoAI. | [`v1.9.1.5`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.5) |
+| **v1.9.1.5.1** | Latest | Perbaikan tag grup. Reply perlu tag langsung ke XenoAI di teks atau caption pesan baru. | [`v1.9.1.5.1`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.5.1) |
 | **v2.0.0** | Next | Analisa video, penyempurnaan schema memory, parser bahasa lebih fleksibel, HTTPS tepercaya untuk HP, dan perluasan integrasi perangkat. | — |
 
 ### Roadmap Menuju V2.0
