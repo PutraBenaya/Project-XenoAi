@@ -10,6 +10,7 @@ const { familyNicknameAction, readFamilyNicknameConfig } = require("./family_nic
 
 const MAX_WA_IMAGE_BYTES = 6 * 1024 * 1024;
 const familyNicknameConfig = readFamilyNicknameConfig(process.env);
+const bridgeToken = process.env.XENO_WA_BRIDGE_TOKEN || "";
 
 function unwrapMessageContent(content) {
     if (!content) return null;
@@ -69,7 +70,8 @@ function sendToPython(data) {
 
             headers: {
                 "Content-Type": "application/json",
-                "Content-Length": Buffer.byteLength(body)
+                "Content-Length": Buffer.byteLength(body),
+                ...(bridgeToken ? { "X-Xeno-Bridge-Token": bridgeToken } : {})
             }
 
         }, (res) => {
@@ -539,6 +541,7 @@ async function startXeno() {
 
                 const payload = {
                     from: from,
+                    wa_sender_alt: message.key.remoteJidAlt,
                     text: nickname?.text ?? text
                 };
 

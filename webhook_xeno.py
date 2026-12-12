@@ -18,6 +18,7 @@ import sys
 import tempfile
 import threading
 
+from guest_topics import GuestTopics, canonical_guest_id, is_direct_whatsapp_id
 from link_analyzer import analyze_links_in_text
 
 
@@ -28,6 +29,10 @@ from link_analyzer import analyze_links_in_text
 app = Flask(__name__)
 
 OWNER_NUMBER = os.getenv("XENO_OWNER_NUMBER", "190249938509886@lid")
+WA_BRIDGE_TOKEN = os.getenv("XENO_WA_BRIDGE_TOKEN", "")
+OWNER_WHATSAPP_PN = os.getenv("XENO_OWNER_WHATSAPP_PN", "")
+LOOPBACK_ADDRESSES = {"127.0.0.1", "::1", "::ffff:127.0.0.1"}
+guest_topics = GuestTopics()
 OWNER_AGE = os.getenv("XENO_OWNER_AGE", "").strip()
 
 AI_PROVIDER = os.getenv("XENO_AI_PROVIDER", "ollama").strip().lower()
@@ -171,10 +176,11 @@ Aturan pencarian web:
   tambahan dari pengetahuan internal.
 
 Bahasa respons:
-- Deteksi bahasa pesan user secara otomatis.
-- Jika user menulis dalam bahasa Inggris, balas dengan bahasa Inggris yang natural, santai, dan jelas.
-- Jika user menulis dalam bahasa Indonesia (atau campuran santai), balas dengan bahasa Indonesia.
-- Ikuti bahasa user secara langsung tanpa mengumumkan perpindahan bahasa.
+- Kenali bahasa utama dari isi pesan, termasuk bahasa yang memakai aksara non-Latin.
+- Balas secara natural dalam bahasa pengguna, atau gunakan bahasa lain jika diminta.
+- Saat bahasa bercampur, ikuti konteks percakapan dan bahasa pertanyaan utama.
+- Petunjuk bahasa dari detektor hanya perkiraan. Gunakan isi pesan jika petunjuknya keliru.
+- Ikuti bahasa pengguna tanpa mengumumkan perpindahan bahasa.
 
 Analisa link dan gambar:
 - Jika disediakan ringkasan konten link (YouTube, TikTok, Instagram, atau web umum), gunakan informasi tersebut sebagai dasar jawaban.
@@ -500,19 +506,53 @@ def handle_memory_command(user_id, text):
         return _handle_memory_command_locked(user_id, text)
 
 
+MEMORY_ADDRESS = re.compile(
+    r"^\s*(?:(?:halo|hai|hei|hi|hey)[\s,!.:-]+)?xeno(?:\s*ai)?(?=$|[\s,!.:-])[\s,!.:-]*"
+    r"(?:(?:tolong|coba)[\s,:-]+)?",
+    re.IGNORECASE,
+)
+MEMORY_RECALL = re.compile(
+    r"^(?:apa(?:\s+saja)?\s+yang\s+(?:lu|lo|kamu|xeno)\s+(?:ingat|inget)\b"
+    r"|(?:ingat|inget)\s+apa\s+tentang\s+(?:gue|gua|gw|aku|saya)\b"
+    r"|(?:apa|lihat|tampilkan|cek)\s+(?:data\s+)?(?:memory|memori|ingatan)\b)",
+    re.IGNORECASE,
+)
+MEMORY_WRITE = re.compile(r"^(?:ingat(?:kan|in)?|inget(?:in)?|catat|simpan)(?=$|[\s,:-])[\s,:-]*", re.IGNORECASE)
+MEMORY_FORGET = re.compile(r"^(?:lupa(?:kan|in)?|hapus)(?=$|[\s,:-])[\s,:-]*", re.IGNORECASE)
+SELF_PRONOUNS = r"(?:gue|gua|gw|aku|saya)"
+MEMORY_FIELDS = (
+    (rf"nama(?:ku|\s+{SELF_PRONOUNS})?", "nama gue "),
+    (rf"(?:umur|usia)(?:ku|\s+{SELF_PRONOUNS})?", "umur gue "),
+    (rf"{SELF_PRONOUNS}\s+kerja\s+di", "gue kerja di "),
+    (rf"{SELF_PRONOUNS}\s+kuliah\s+di", "gue kuliah di "),
+    (rf"{SELF_PRONOUNS}\s+ambil\s+jurusan", "gue ambil jurusan "),
+)
+
+
 def _handle_memory_command_locked(user_id, text):
-    text_lower = text.lower().strip()
+    address = MEMORY_ADDRESS.match(text)
+    if not address:
+        return None
+    command = text[address.end():].strip()
+    recall = MEMORY_RECALL.match(command)
+    write = None if recall else MEMORY_WRITE.match(command)
+    forget = MEMORY_FORGET.match(command)
+    if not (recall or write or forget):
+        return None
     memory = get_user_memory(user_id)
 
     # --------------------------------------
     # XENO INGAT / INGET
     # --------------------------------------
 
-    if (
-        text_lower.startswith("xeno ingat ")
-        or text_lower.startswith("xeno inget ")
-    ):
-        memory_text = text[11:].strip()
+    if write:
+        memory_text = command[write.end():].strip()
+        memory_text = re.sub(r"^(?:(?:ya|dong)[\s,:-]+)?(?:(?:bahwa|kalau)\s+)?", "", memory_text, flags=re.IGNORECASE)
+        for pattern, prefix in MEMORY_FIELDS:
+            field = re.match(pattern + r"(?=$|[\s:=])(?:[\s:=]+(?:adalah|itu)\b)?[\s:=]*", memory_text, re.IGNORECASE)
+            if field:
+                memory_text = prefix + memory_text[field.end():]
+                break
 
         if not memory_text:
             return "Mau gue ingat apa?"
@@ -642,11 +682,7 @@ def _handle_memory_command_locked(user_id, text):
     # XENO APA YANG LU INGAT
     # --------------------------------------
 
-    if (
-        text_lower.startswith("xeno apa yang lu ingat")
-        or text_lower.startswith("xeno inget apa tentang gue")
-        or text_lower.startswith("xeno ingat apa tentang gue")
-    ):
+    if recall:
         remembered = []
 
         if memory.get("name"):
@@ -683,8 +719,8 @@ def _handle_memory_command_locked(user_id, text):
     # XENO LUPA
     # --------------------------------------
 
-    if text_lower.startswith("xeno lupa "):
-        target = text_lower[len("xeno lupa "):].strip()
+    if forget:
+        target = command[forget.end():].lower().strip()
 
         if not target:
             return "Memory yang mau dihapus yang mana?"
@@ -1053,7 +1089,7 @@ PUBLIC_PATHS = (
 @app.before_request
 def guard_remote():
     # PC sendiri (termasuk bridge WhatsApp) bebas akses
-    if request.remote_addr in ("127.0.0.1", "::1", "::ffff:127.0.0.1"):
+    if request.remote_addr in LOOPBACK_ADDRESSES:
         return None
 
     # Shell PWA boleh dimuat, tapi semua API butuh token
@@ -1094,17 +1130,19 @@ INDONESIAN_MARKERS = {
 
 
 def detect_language(text):
-    """Lightweight heuristic returning 'en' for English or 'id' for Indonesian."""
-    if not text or not text.strip():
-        return "id"
-    tokens = re.findall(r"[a-zA-Z]+", text.lower())
-    if not tokens:
-        return "id"
+    """Return a language hint when the local detector has evidence."""
+    if re.search(r"[\u3040-\u30ff]", text or ""):
+        return "ja"
+    if re.search(r"[\uac00-\ud7af]", text or ""):
+        return "ko"
+    if re.search(r"[\u0370-\u1fff\u3400-\u9fff]", text or ""):
+        return "auto"
+    tokens = re.findall(r"[a-zA-Z]+", (text or "").lower())
     en_score = sum(1 for tok in tokens if tok in ENGLISH_MARKERS)
     id_score = sum(1 for tok in tokens if tok in INDONESIAN_MARKERS)
-    if en_score > id_score and en_score >= 1:
+    if en_score > id_score:
         return "en"
-    return "id"
+    return "id" if id_score else "auto"
 
 
 def parse_incoming_images(data):
@@ -1385,16 +1423,35 @@ def message():
     if image_error:
         return jsonify({"reply": image_error}), 400
 
+    bridge_token = request.headers.get("X-Xeno-Bridge-Token", "")
+    verified_direct_chat = (
+        bool(WA_BRIDGE_TOKEN)
+        and request.remote_addr in LOOPBACK_ADDRESSES
+        and hmac.compare_digest(bridge_token.encode("utf-8"), WA_BRIDGE_TOKEN.encode("utf-8"))
+        and is_direct_whatsapp_id(from_number)
+    )
+    alternate_sender = data.get("wa_sender_alt")
+    verified_owner = verified_direct_chat and any(
+        is_direct_whatsapp_id(sender)
+        and canonical_guest_id(sender, None) in (OWNER_NUMBER, OWNER_WHATSAPP_PN)
+        for sender in (from_number, alternate_sender)
+    )
+
+    topic_reply = guest_topics.reply(text, verified_owner)
+    if topic_reply is not None:
+        return jsonify({"reply": topic_reply})
+    if verified_direct_chat and not verified_owner and text.strip():
+        guest_topics.record(canonical_guest_id(from_number, alternate_sender), text)
+
     # --------------------------------------
     # PESAN DARI ANTARMUKA WEB = OWNER
     # --------------------------------------
 
-    if from_number == WEB_SENDER_ID:
+    if from_number == WEB_SENDER_ID or verified_owner:
         from_number = OWNER_NUMBER
 
     print("\n=== PESAN DARI BAILEYS ===")
-    print("Dari:", repr(from_number))
-    print("Pesan:", text)
+    print("Panjang pesan:", len(text))
     if images:
         print("Jumlah gambar:", len(images))
 
@@ -1435,7 +1492,7 @@ def message():
         )
 
         if memory_command_reply is not None:
-            print("Memory command:", memory_command_reply)
+            print("Perintah memory diproses.")
 
             return jsonify({
                 "reply": memory_command_reply
@@ -1560,11 +1617,12 @@ Jangan meminta user mengulang informasi yang tersedia.
     # CONTEXT INFORMATION
     # --------------------------------------
 
-    lang_instruction = (
-        "English (User wrote in English — reply naturally in English.)"
-        if user_lang == "en"
-        else "Indonesian (User memakai bahasa Indonesia — balas dalam bahasa Indonesia.)"
-    )
+    lang_instruction = {
+        "en": "kemungkinan Inggris (English)",
+        "id": "kemungkinan Indonesia",
+        "ja": "kemungkinan Jepang",
+        "ko": "kemungkinan Korea",
+    }.get(user_lang, "tentukan bahasa dari pesan dan konteks percakapan")
 
     context_information = f"""
 Context terdeteksi: {context_type}
@@ -1622,7 +1680,7 @@ ATURAN PENGGUNAAN HASIL LINK:
 
         if query:
             print("\n=== TAVILY WEB SEARCH ===")
-            print("Query:", query)
+            print("Panjang kueri:", len(query))
 
             web_result = search_web(query)
             print("Panjang hasil Tavily:", len(web_result))
@@ -1718,7 +1776,7 @@ ATURAN PENGGUNAAN HASIL:
             )
 
         print("\n=== RESPONS XENO ===")
-        print(reply)
+        print("Panjang balasan:", len(reply))
 
         return jsonify({
             "reply": reply

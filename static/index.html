@@ -24,6 +24,9 @@
   #input { flex: 1; min-width: 0; background: var(--panel); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 12px; font-size: 15px; }
   button { background: var(--panel); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 0 14px; font-size: 15px; cursor: pointer; }
   button:hover { border-color: var(--accent); }
+  #speechOptions { display: flex; justify-content: flex-end; align-items: center; gap: 6px; padding: 4px 12px; font-size: 12px; color: var(--dim); }
+  #speechOptions[hidden] { display: none; }
+  #speechLang { background: var(--panel); border: 1px solid var(--line); color: var(--text); border-radius: 6px; padding: 4px; }
   #mic.on { background: #da3633; border-color: #da3633; animation: pulse 1s infinite; }
   #speak.off { opacity: .45; }
   #previewBar { display: none; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--line); background: var(--panel); }
@@ -66,6 +69,24 @@
   <button id="clearImg" type="button" title="Hapus gambar">×</button>
 </div>
 
+<div id="speechOptions" hidden>
+  <label for="speechLang">Bahasa mikrofon</label>
+  <select id="speechLang">
+    <option value="id-ID">Indonesia</option>
+    <option value="">Ikuti browser</option>
+    <option value="en-US">English</option>
+    <option value="ja-JP">Japanese</option>
+    <option value="ko-KR">Korean</option>
+    <option value="zh-CN">Mandarin</option>
+    <option value="ar-SA">Arabic</option>
+    <option value="es-ES">Spanish</option>
+    <option value="fr-FR">French</option>
+    <option value="de-DE">German</option>
+    <option value="hi-IN">Hindi</option>
+    <option value="pt-BR">Portuguese</option>
+  </select>
+</div>
+
 <div id="bar">
   <input id="imageInput" type="file" accept="image/*" hidden>
   <button id="imgBtn" type="button" title="Kirim gambar">Foto</button>
@@ -80,6 +101,7 @@ const WEB_SENDER_ID = "web-local";
 const log = document.getElementById("log");
 const input = document.getElementById("input");
 const micBtn = document.getElementById("mic");
+const speechLang = document.getElementById("speechLang");
 const speakBtn = document.getElementById("speak");
 const statusEl = document.getElementById("status");
 const installBtn = document.getElementById("install");
@@ -376,7 +398,16 @@ if (!SR) {
   addMsg("Browser ini belum mendukung input suara. Pakai Chrome atau Edge.", "sys");
 } else {
   recog = new SR();
-  recog.lang = "id-ID";
+  document.getElementById("speechOptions").hidden = false;
+  try {
+    const saved = localStorage.getItem("xeno_speech_lang");
+    if (saved !== null && Array.from(speechLang.options).some(option => option.value === saved)) {
+      speechLang.value = saved;
+    }
+  } catch (e) {}
+  speechLang.onchange = () => {
+    try { localStorage.setItem("xeno_speech_lang", speechLang.value); } catch (e) {}
+  };
   recog.interimResults = true;
   recog.continuous = false;
 
@@ -390,12 +421,20 @@ if (!SR) {
       if (e.results[i].isFinal) finalText += t; else interim += t;
     }
     input.value = interim || finalText;
-    if (finalText) { input.value = ""; sendToXeno(fixName(finalText)); }
+    if (finalText) {
+      input.value = "";
+      sendToXeno(recog.lang.startsWith("id") ? fixName(finalText) : finalText);
+    }
   };
 
   micBtn.onclick = () => {
     stopSpeaking();
-    if (listening) recog.stop(); else recog.start();
+    if (listening) {
+      recog.stop();
+    } else {
+      recog.lang = speechLang.value || navigator.language || "id-ID";
+      recog.start();
+    }
   };
 }
 
