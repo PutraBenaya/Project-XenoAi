@@ -7,6 +7,7 @@ const {
 } = require("@whiskeysockets/baileys");
 
 const { familyNicknameAction, readFamilyNicknameConfig } = require("./family_nickname");
+const { readAddressedMessage } = require("./group_mentions");
 
 const MAX_WA_IMAGE_BYTES = 6 * 1024 * 1024;
 const familyNicknameConfig = readFamilyNicknameConfig(process.env);
@@ -325,33 +326,19 @@ async function startXeno() {
     // MENERIMA PESAN WHATSAPP
     // ==========================================
 
-    sock.ev.on(
-        "messages.upsert",
-        async ({ messages, type }) => {
+    sock.ev.on("messages.upsert", async ({ messages, type }) => {
+        if (type !== "notify") {
+            return;
+        }
 
-            // ======================================
-            // ABAIKAN HISTORY / SINKRONISASI
-            // ======================================
-
-            if (type !== "notify") {
-
-                console.log(
-                    "Event bukan pesan baru, dilewati."
-                );
-
-                return;
-            }
-
-
-            const message = messages[0];
-
+        for (const message of messages) {
 
             // ======================================
             // ABAIKAN PESAN KOSONG
             // ======================================
 
-            if (!message.message) {
-                return;
+            if (!message?.message || !message.key?.remoteJid) {
+                continue;
             }
 
 
@@ -360,7 +347,7 @@ async function startXeno() {
             // ======================================
 
             if (message.key.fromMe) {
-                return;
+                continue;
             }
 
 
@@ -394,7 +381,7 @@ async function startXeno() {
                     xenoStartTime
                 );
 
-                return;
+                continue;
             }
 
 
@@ -425,7 +412,7 @@ async function startXeno() {
                     "Xeno tidak membalas chat ini."
                 );
 
-                return;
+                continue;
             }
 
 
@@ -438,12 +425,20 @@ async function startXeno() {
 
             const imageMsg = content.imageMessage;
 
-            const text =
+            const directText =
                 content.conversation ||
                 content.extendedTextMessage?.text ||
                 imageMsg?.caption ||
                 "";
 
+            const addressed = readAddressedMessage(
+                from, content, directText, sock.user, state.creds.me
+            );
+            if (!addressed) {
+                continue;
+            }
+
+            const { text, isGroup } = addressed;
             const images = [];
 
             if (imageMsg) {
@@ -458,7 +453,7 @@ async function startXeno() {
                         await sock.sendMessage(from, {
                             text: "Ukuran gambar terlalu besar (maksimal 6 MB)."
                         });
-                        return;
+                        continue;
                     }
 
                     images.push({
@@ -473,7 +468,7 @@ async function startXeno() {
                     await sock.sendMessage(from, {
                         text: "Maaf, Xeno gagal mengunduh gambar tersebut."
                     });
-                    return;
+                    continue;
                 }
             }
 
@@ -508,13 +503,13 @@ async function startXeno() {
             // BUKAN PESAN TEKS ATAU GAMBAR
             // ======================================
 
-            if (!text.trim() && images.length === 0) {
+            if (!isGroup && !text.trim() && images.length === 0) {
 
                 console.log(
                     "Pesan bukan teks atau gambar, dilewati."
                 );
 
-                return;
+                continue;
             }
 
 
@@ -523,6 +518,10 @@ async function startXeno() {
             // ======================================
 
             try {
+                if (isGroup && /^[\s,.;:!?-]*$/u.test(text) && images.length === 0) {
+                    await sock.sendMessage(from, { text: "Aku di sini. Ada yang bisa kubantu?" });
+                    continue;
+                }
 
                 console.log(
                     "Mengirim pesan ke Python..."
@@ -536,7 +535,7 @@ async function startXeno() {
                     (!nickname?.text && images.length === 0 ? nickname?.greeting : null);
                 if (nicknameReply) {
                     await sock.sendMessage(from, { text: nicknameReply });
-                    return;
+                    continue;
                 }
 
                 const payload = {
@@ -611,7 +610,7 @@ async function startXeno() {
             }
 
         }
-    );
+    });
 
 }
 

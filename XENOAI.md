@@ -1,4 +1,4 @@
-# XenoAI V1.9.1.4
+# XenoAI V1.9.1.5
 
 XenoAI memakai Flask untuk backend dan menyediakan antarmuka WhatsApp serta Web PWA. Mode PC mendukung Ollama. Server VM dan Termux dapat memakai provider AI cloud. Data memory disimpan di `XenoMemory.json` pada mesin yang menjalankan backend.
 
@@ -24,6 +24,10 @@ curl --fail --silent --output /dev/null http://127.0.0.1:5000/
 ```
 
 Backend mendengarkan di loopback VM pada `127.0.0.1:5000`. Gunakan SSH tunnel yang sudah diotorisasi untuk membuka Web PWA dari luar VM. Jika akun WhatsApp perlu ditautkan ulang, gunakan QR dari bridge dan pindai lewat menu **Perangkat tertaut**. Simpan konfigurasi, data memory, dan sesi WhatsApp di VM.
+
+## Memanggil XenoAI di grup WhatsApp
+
+Di grup yang diizinkan, ketik @ lalu pilih akun XenoAI dari daftar anggota. Tambahkan pertanyaan setelah tag jika perlu. Jika pesan hanya berisi tag, XenoAI akan menyapa. Chat pribadi dapat langsung mengirim pertanyaan atau foto.
 
 ## Panggilan keluarga di WhatsApp
 
