@@ -58,7 +58,8 @@ test("a direct quoted reply to the bot works without a tag and supplies its quot
         quotedMessage: { conversation: "Aliran energi dalam ekosistem dimulai dari matahari." }
     });
     assert.deepEqual(readAddressedMessage(group, content, text, bot), {
-        text, isGroup: true, quotedText: "Aliran energi dalam ekosistem dimulai dari matahari."
+        text, isGroup: true, quotedId: "own-message",
+        quotedText: "Aliran energi dalam ekosistem dimulai dari matahari."
     });
 
     content.extendedTextMessage.contextInfo.remoteJid = "20000123456@g.us";

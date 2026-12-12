@@ -45,6 +45,7 @@ function readAddressedMessage(chatJid, content, text, ...accounts) {
     return {
         text: addressedText.trim(),
         isGroup: true,
+        ...(replyToBot ? { quotedId: replyToBot.stanzaId } : {}),
         ...(quotedText ? { quotedText } : {}),
     };
 }

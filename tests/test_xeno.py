@@ -605,6 +605,45 @@ class XenoTestCase(unittest.TestCase):
             self.assertTrue(request_text.endswith("really?"))
             self.assertFalse(any(quote in turn["content"] for turn in xeno.conversation_history[group]))
 
+    def test_group_guest_context_is_scoped_and_slang_follows_mood(self):
+        self.assertEqual(xeno.detect_mood("wkwk anjir ngakak")["primary"], "HAPPY")
+        self.assertIn("frontal", xeno.get_response_strategy("CASUAL", "HAPPY", "wkwk anjir"))
+        self.assertNotIn("frontal", xeno.get_response_strategy("SERIOUS", "ANGRY", "anjir serius"))
+        group = "10000123456@g.us"
+        headers = {"X-Xeno-Bridge-Token": "test-bridge-token"}
+        with (
+            patch.object(xeno, "WA_BRIDGE_TOKEN", "test-bridge-token"),
+            patch.object(xeno, "generate_ai_reply", return_value="Siap") as provider,
+        ):
+            for sender, name, text in (
+                ("12025550124@s.whatsapp.net", "Dewi", "panggil aku Kak D"),
+                ("12025550125@s.whatsapp.net", "Budi", "Halo, bro"),
+            ):
+                response = self.client.post("/message", headers=headers, json={
+                    "from": group, "wa_group_member": sender, "wa_group_name": name, "text": text,
+                })
+                self.assertEqual(response.json["reply"], "Siap")
+            messages = provider.call_args.args[0]
+            self.assertIn("Budi", "\n".join(part["content"] for part in messages))
+            self.assertNotIn("Kak D", "\n".join(part["content"] for part in messages))
+
+    def test_fresh_reply_repeats_previous_public_search_without_forwarding_quote(self):
+        group = "10000123456@g.us"
+        self.assertEqual(xeno.web_query_for_message("berapa harga emas sekarang?", "jawaban lama"),
+                         "berapa harga emas sekarang?")
+        self.assertEqual(xeno.web_query_for_message("ada update terbaru?", "isi lama"), "")
+        with (
+            patch.object(xeno, "WA_BRIDGE_TOKEN", "test-bridge-token"),
+            patch.object(xeno, "search_web", return_value="Sumber: https://example.com") as search,
+            patch.object(xeno, "generate_ai_reply", return_value="Ada pembaruan."),
+        ):
+            response = self.client.post("/message", headers={"X-Xeno-Bridge-Token": "test-bridge-token"}, json={
+                "from": group, "text": "ada update terbaru?", "wa_quoted_text": "kutipan privat",
+                "wa_previous_query": "jadwal Formula 1",
+            })
+            search.assert_called_once_with("jadwal Formula 1")
+            self.assertEqual(response.json["search_query"], "jadwal Formula 1")
+
     def test_logs_endpoint_requires_token_on_remote(self):
         xeno.append_log("Baris log tes")
         res_remote_denied = self.client.get("/logs", environ_base={"REMOTE_ADDR": "192.168.1.50"})

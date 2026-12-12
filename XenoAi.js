@@ -210,6 +210,7 @@ async function startXeno() {
         auth: state,
         version
     });
+    const quotedSearches = new Map();
 
 
     // ==========================================
@@ -519,7 +520,7 @@ async function startXeno() {
 
             try {
                 if (isGroup && /^[\s,.;:!?-]*$/u.test(text) && images.length === 0) {
-                    await sock.sendMessage(from, { text: "Aku di sini. Ada yang bisa kubantu?" });
+                    await sock.sendMessage(from, { text: "Aku di sini. Ada yang bisa kubantu?" }, { quoted: message });
                     continue;
                 }
 
@@ -543,6 +544,14 @@ async function startXeno() {
                     wa_sender_alt: message.key.remoteJidAlt,
                     wa_topic_lookup: true,
                     wa_quoted_text: addressed.quotedText,
+                    wa_previous_query: addressed.quotedId
+                        ? quotedSearches.get(from + "/" + addressed.quotedId)
+                        : undefined,
+                    ...(isGroup ? {
+                        wa_group_member: message.key.participant,
+                        wa_group_member_alt: message.key.participantAlt,
+                        wa_group_name: message.pushName,
+                    } : {}),
                     text: nickname?.text ?? text
                 };
 
@@ -583,15 +592,22 @@ async function startXeno() {
 
                 if (result.reply) {
 
-                    await sock.sendMessage(
+                    const sent = await sock.sendMessage(
 
                         from,
 
                         {
                             text: result.reply
-                        }
+                        },
+                        isGroup ? { quoted: message } : undefined
 
                     );
+                    if (isGroup && result.search_query && sent?.key?.id) {
+                        quotedSearches.set(from + "/" + sent.key.id, result.search_query);
+                        if (quotedSearches.size > 200) {
+                            quotedSearches.delete(quotedSearches.keys().next().value);
+                        }
+                    }
 
 
                     console.log(
