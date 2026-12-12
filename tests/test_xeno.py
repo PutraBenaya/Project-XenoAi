@@ -586,6 +586,25 @@ class XenoTestCase(unittest.TestCase):
         self.assertIn("teknologi dan pemrograman", topics.reply("Apa topik guest 1?", True))
         self.assertIn("Belum ada aktivitas", topics.reply("Apa topik guest 2?", True))
 
+    def test_whatsapp_group_quote_is_referenced_only_for_authenticated_bridge(self):
+        group = "10000123456@g.us"
+        quote = "Aliran energi dalam ekosistem dimulai dari matahari."
+        data = {"from": group, "text": "really?", "wa_quoted_text": quote}
+        with (
+            patch.object(xeno, "WA_BRIDGE_TOKEN", "test-bridge-token"),
+            patch.object(xeno, "generate_ai_reply", return_value="Yes.") as provider,
+        ):
+            untrusted = self.client.post("/message", json=data)
+            self.assertEqual(untrusted.json["reply"], "Yes.")
+            self.assertNotIn(quote, provider.call_args.args[0][-1]["content"])
+
+            trusted = self.client.post("/message", json=data, headers={"X-Xeno-Bridge-Token": "test-bridge-token"})
+            self.assertEqual(trusted.json["reply"], "Yes.")
+            request_text = provider.call_args.args[0][-1]["content"]
+            self.assertIn(quote, request_text)
+            self.assertTrue(request_text.endswith("really?"))
+            self.assertFalse(any(quote in turn["content"] for turn in xeno.conversation_history[group]))
+
     def test_logs_endpoint_requires_token_on_remote(self):
         xeno.append_log("Baris log tes")
         res_remote_denied = self.client.get("/logs", environ_base={"REMOTE_ADDR": "192.168.1.50"})

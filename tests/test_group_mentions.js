@@ -38,16 +38,31 @@ test("a quoted message with its own mention does not activate a reply", () => {
     assert.equal(readAddressedMessage(group, content, text, bot), null);
 });
 
-test("a reply with the bot listed in metadata still needs its own visible tag", () => {
+test("a reply to another member cannot be activated by mention metadata alone", () => {
     const contextInfo = {
         stanzaId: "previous-message",
-        participant: "12025550123@s.whatsapp.net",
+        participant: "12025550124@s.whatsapp.net",
         mentionedJid: ["12025550123@s.whatsapp.net", "12025550124@s.whatsapp.net"],
         quotedMessage: { conversation: "Pesan sebelumnya" }
     };
     for (const text of ["Terima kasih", "Terima kasih @12025550124"]) {
         assert.equal(readAddressedMessage(group, extended(text, contextInfo), text, bot), null);
     }
+});
+
+test("a direct quoted reply to the bot works without a tag and supplies its quoted text", () => {
+    const text = "really?";
+    const content = extended(text, {
+        stanzaId: "own-message",
+        participant: "99999999999:5@lid",
+        quotedMessage: { conversation: "Aliran energi dalam ekosistem dimulai dari matahari." }
+    });
+    assert.deepEqual(readAddressedMessage(group, content, text, bot), {
+        text, isGroup: true, quotedText: "Aliran energi dalam ekosistem dimulai dari matahari."
+    });
+
+    content.extendedTextMessage.contextInfo.remoteJid = "20000123456@g.us";
+    assert.equal(readAddressedMessage(group, content, text, bot), null);
 });
 
 test("a reply containing an explicit tag to the bot is processed", () => {

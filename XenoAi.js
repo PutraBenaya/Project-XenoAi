@@ -542,6 +542,7 @@ async function startXeno() {
                     from: from,
                     wa_sender_alt: message.key.remoteJidAlt,
                     wa_topic_lookup: true,
+                    wa_quoted_text: addressed.quotedText,
                     text: nickname?.text ?? text
                 };
 
