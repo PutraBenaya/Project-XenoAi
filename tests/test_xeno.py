@@ -645,7 +645,7 @@ class XenoTestCase(unittest.TestCase):
             self.assertEqual(response.json["search_query"], "jadwal Formula 1")
 
     def test_whatsapp_image_generation_requires_a_verified_bridge(self):
-        data = {"from": "12025550124@s.whatsapp.net", "text": "Xeno, bikinin gambar kucing di Bulan"}
+        data = {"from": "12025550124@s.whatsapp.net", "text": "coba buatin gambar pemandangan simpel"}
         media = {"kind": "image", "mime_type": "image/png", "data": "aW1hZ2U="}
         with (
             patch.object(xeno, "WA_BRIDGE_TOKEN", "test-bridge-token"),
@@ -657,7 +657,7 @@ class XenoTestCase(unittest.TestCase):
                 "X-Xeno-Bridge-Token": "test-bridge-token",
             }).json
             self.assertEqual(result["media"], media)
-            generate.assert_called_once_with("kucing di Bulan")
+            generate.assert_called_once_with("pemandangan simpel")
 
     def test_whatsapp_voice_reply_uses_audio_and_falls_back_to_text(self):
         headers = {"X-Xeno-Bridge-Token": "test-bridge-token"}
@@ -693,6 +693,32 @@ class XenoTestCase(unittest.TestCase):
             search.assert_called_once_with("Kenapa langit biru?")
             self.assertIn("https://example.org/sumber", result["reply"])
             self.assertNotIn("https://made-up.example", result["reply"])
+
+    def test_whatsapp_can_send_voice_note_on_request_without_chat_model(self):
+        media = {"kind": "voice", "mime_type": "audio/ogg; codecs=opus", "data": "T2dnUw=="}
+        with (
+            patch.object(xeno, "WA_BRIDGE_TOKEN", "test-bridge-token"),
+            patch.object(xeno, "generate_ai_reply") as reply,
+            patch.object(xeno, "generate_whatsapp_voice", return_value=media) as voice,
+        ):
+            result = self.client.post("/message", headers={"X-Xeno-Bridge-Token": "test-bridge-token"}, json={
+                "from": "12025550124@s.whatsapp.net", "text": "coba kirim vn kesini",
+            }).json
+            self.assertEqual(result["media"], media)
+            voice.assert_called_once_with(result["reply"])
+            reply.assert_not_called()
+
+    def test_source_request_accepts_link_nya_in_an_article_search(self):
+        with (
+            patch.object(xeno, "generate_ai_reply", return_value="Ini artikelnya."),
+            patch.object(xeno, "search_with_sources", return_value=("Hasil", ["https://example.org/artikel"])) as search,
+        ):
+            result = self.client.post("/message", json={
+                "from": xeno.WEB_SENDER_ID,
+                "text": "coba cari artikel tentang mie bahaya, sertakan link nya ya",
+            }).json
+            search.assert_called_once_with("coba cari artikel tentang mie bahaya")
+            self.assertIn("https://example.org/artikel", result["reply"])
 
     def test_search_sources_ignores_urls_embedded_in_page_text(self):
         client = MagicMock()

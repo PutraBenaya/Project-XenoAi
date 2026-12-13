@@ -1001,7 +1001,7 @@ SOURCE_REQUEST = re.compile(
     r"^\s*(?:sumber|sources?|referensi)[\s?!.,]*$|"
     r"\b(?:link\s+(?:sumber(?:nya)?|sources?)|sumbernya|referensinya|"
     r"(?:kirim(?:in|kan)?|kasih|minta|cari(?:kan)?|sertakan|cantumkan|beri(?:kan)?)\s+"
-    r"(?:aku\s+|gue\s+)?(?:sumber|referensi|(?:link|tautan)(?:nya|\s+sumber)?|sources?)|"
+    r"(?:aku\s+|gue\s+)?(?:sumber|referensi|(?:link|tautan)(?:\s*nya|\s+sumber)?|sources?)|"
     r"(?:cite|with|send|provide|include|show)\s+(?:me\s+|the\s+)?(?:your\s+)?(?:sources?|citations?))\b",
     re.IGNORECASE,
 )
@@ -1019,17 +1019,25 @@ IMAGE_REQUEST = re.compile(
     re.IGNORECASE,
 )
 VOICE_REQUEST = re.compile(
-    r"\b(?:balas|jawab|bales|reply|respond)\s+(?:(?:pakai|pake|dengan|lewat|via|with|as)\s+)?"
+    r"\b(?:balas|jawab|bales|kirim(?:in|kan)?|reply|respond)\s+"
+    r"(?:(?:pakai|pake|dengan|lewat|via|with|as)\s+)?"
     r"(?:vn|voice\s+(?:note|message)|pesan\s+suara)\b",
+    re.IGNORECASE,
+)
+VOICE_SAMPLE_REQUEST = re.compile(
+    r"^(?:xeno(?:ai)?[\s,.:]+)?(?:(?:coba|tolong|bisa)\s+)?"
+    r"kirim(?:in|kan)?\s+(?:vn|voice\s+(?:note|message)|pesan\s+suara)"
+    r"(?:\s+(?:ke\s*sini|dong|ya))*[!?.]*$",
     re.IGNORECASE,
 )
 REPLY_URL = re.compile(r"(?:https?://|www\.)[^\s<>()\[\]]+", re.IGNORECASE)
 
 
 def source_query_for_message(text, previous_query, quoted_text, history):
-    current = SOURCE_REQUEST.sub(" ", text)
+    current = SOURCE_REQUEST.sub(" ", text).strip(" ,.:;?!-")
+    current = re.sub(r"[\s,]+(?:dong|ya|deh)$", "", current, flags=re.IGNORECASE).rstrip(" ,")
     if re.search(r"\w", SOURCE_FILLERS.sub(" ", current)):
-        return current.strip(" ,.:;?!-")[:500]
+        return current[:500]
     if previous_query or quoted_text:
         return previous_query or quoted_text[:500]
     for turn in reversed(history[:-1]):
@@ -2087,10 +2095,18 @@ ATURAN PENGGUNAAN HASIL:
         active_provider = get_ai_provider()
         print(f"\nMenghubungi AI ({active_provider}: {get_active_model_name(active_provider)})...")
 
-        reply = (
-            generate_ai_reply(messages, video=video, audio=audio)
-            if video or audio else generate_ai_reply(messages, images=images)
-        )
+        if wants_voice and not (images or video or audio) and VOICE_SAMPLE_REQUEST.fullmatch(effective_text):
+            reply = "Halo, ini voice note dari XenoAI. Ada yang bisa kubantu?"
+        else:
+            if wants_voice and not wants_sources:
+                messages.insert(0, {
+                    "role": "system",
+                    "content": "Tulis isi jawaban yang akan dibacakan. Sistem menangani pengiriman voice note.",
+                })
+            reply = (
+                generate_ai_reply(messages, video=video, audio=audio)
+                if video or audio else generate_ai_reply(messages, images=images)
+            )
 
         reply = remove_emoji(reply)
         if wants_sources:
