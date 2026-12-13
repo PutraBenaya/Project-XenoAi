@@ -4,7 +4,7 @@
 
 **Asisten AI pribadi untuk WhatsApp dan Web PWA. XenoAI berjalan di server VM Ubuntu, PC Windows dengan Ollama, atau Android lewat Termux.**
 
-[![Version](https://img.shields.io/badge/Version-v1.9.2.5-blue?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.5)
+[![Version](https://img.shields.io/badge/Version-v1.9.2.4-blue?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.4)
 [![Next](https://img.shields.io/badge/Target-v2.0-purple?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases)
 [![WhatsApp](https://img.shields.io/badge/WhatsApp-Baileys-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)](https://github.com/WhiskeySockets/Baileys)
 [![Backend](https://img.shields.io/badge/Backend-Python%20Flask-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://flask.palletsprojects.com/)
@@ -34,7 +34,7 @@ flowchart LR
     LNK --> AI
     TAV --> AI
     AI --> FL
-    FL -->|"teks, gambar, atau VN"| BL
+    FL -->|"teks atau VN"| BL
     FL -->|"{ reply }"| WEB
 ```
 
@@ -46,7 +46,7 @@ flowchart LR
 
 ---
 
-## Fitur Utama (V1.9.2.5)
+## Fitur Utama (V1.9.2.4)
 
 | Komponen | Deskripsi |
 | :--- | :--- |
@@ -55,7 +55,6 @@ flowchart LR
 | **Analisa Gambar** | Kirim atau paste foto lewat Web UI dan WhatsApp (`imageMessage`) dengan validasi MIME/ukuran (maks. 3 gambar, 6 MB/gambar). |
 | **Analisis Video** | Lampirkan satu klip MP4, WebM, MOV, atau 3GP hingga 12 MB melalui WhatsApp atau Web PWA. Gemini menganalisis visual dan audio (jika tersedia). |
 | **Voice Note dan Video Note** | XenoAI memahami voice note OGG/Opus dan video note bulat WhatsApp hingga 12 MB. XenoAI bisa membalas VN dengan VN dan beralih ke teks jika pembuatan suara gagal. |
-| **Pembuatan Gambar** | Minta “Xeno, bikinin gambar kucing di Bulan” lewat WhatsApp. XenoAI mengirim hasil Gemini sebagai gambar. |
 | **Tautan Sumber** | Minta tautan sumber di WhatsApp atau Web PWA. XenoAI mencari topiknya dengan Tavily dan mencantumkan URL dari hasil pencarian. |
 | **Percakapan Multibahasa** | Balasan mengikuti bahasa percakapan sesuai kemampuan model, termasuk bahasa Jepang. Bahasa mikrofon Web PWA dapat dipilih berdasarkan dukungan browser. |
 | **Mention di Grup WhatsApp** | Panggil XenoAI dengan tag @ atau reply langsung ke pesannya di grup yang diizinkan. XenoAI memakai kutipan sebagai konteks untuk balasan. |
@@ -190,9 +189,9 @@ python -m unittest discover -s tests -v
 | **v1.9.1.5.3** | Released | Reply berantai dengan pencarian terbaru, sapaan per anggota grup, dan gaya respons dinamis. | [`v1.9.1.5.3`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.5.3) |
 | **v1.9.2** | Released | Analisis video multimodal Gemini lewat WhatsApp dan Web PWA. | [`v1.9.2`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2) |
 | **v1.9.2.1** | Released | Balasan teks untuk voice note dan video note WhatsApp menggunakan Gemini. | [`v1.9.2.1`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.1) |
-| **v1.9.2.3** | Included | Mengirim balasan berupa voice note (VN) di WhatsApp. | [`v1.9.2.5`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.5) |
-| **v1.9.2.4** | Included | Membuat gambar berdasarkan permintaan pengguna. | [`v1.9.2.5`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.5) |
-| **v1.9.2.5** | Latest | Mengirim tautan sumber yang relevan dengan informasi yang diminta pengirim pesan. | [`v1.9.2.5`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.5) |
+| **v1.9.2.3** | Included | Mengirim balasan berupa voice note (VN) di WhatsApp. | [`v1.9.2.4`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.4) |
+| **v1.9.2.4** | Latest | Balasan voice note dan tautan sumber. Pembuatan gambar ditunda. | [`v1.9.2.4`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.4) |
+| **v1.9.2.5** | Rilis sebelumnya | Memperkenalkan tautan sumber dan percobaan pembuatan gambar. | [`v1.9.2.5`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.5) |
 | **v2.0.0** | Next | Analisa video, penyempurnaan schema memory, parser bahasa lebih fleksibel, HTTPS tepercaya untuk HP, dan perluasan integrasi perangkat. | — |
 
 ### Roadmap Menuju V2.0

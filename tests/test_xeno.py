@@ -644,20 +644,17 @@ class XenoTestCase(unittest.TestCase):
             search.assert_called_once_with("jadwal Formula 1")
             self.assertEqual(response.json["search_query"], "jadwal Formula 1")
 
-    def test_whatsapp_image_generation_requires_a_verified_bridge(self):
+    def test_whatsapp_image_request_reports_that_generation_is_paused(self):
         data = {"from": "12025550124@s.whatsapp.net", "text": "coba buatin gambar pemandangan simpel"}
-        media = {"kind": "image", "mime_type": "image/png", "data": "aW1hZ2U="}
         with (
             patch.object(xeno, "WA_BRIDGE_TOKEN", "test-bridge-token"),
-            patch.object(xeno, "generate_ai_reply", return_value="Teks biasa."),
-            patch.object(xeno, "generate_whatsapp_image", return_value=media) as generate,
+            patch.object(xeno, "generate_ai_reply") as generate,
         ):
-            self.assertNotIn("media", self.client.post("/message", json=data).json)
             result = self.client.post("/message", json=data, headers={
                 "X-Xeno-Bridge-Token": "test-bridge-token",
             }).json
-            self.assertEqual(result["media"], media)
-            generate.assert_called_once_with("pemandangan simpel")
+            self.assertEqual(result, {"reply": "Fitur buat gambar sedang ditunda."})
+            generate.assert_not_called()
 
     def test_whatsapp_voice_reply_uses_audio_and_falls_back_to_text(self):
         headers = {"X-Xeno-Bridge-Token": "test-bridge-token"}

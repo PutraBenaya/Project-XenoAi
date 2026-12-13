@@ -1,4 +1,4 @@
-# XenoAI V1.9.2.5
+# XenoAI V1.9.2.4
 
 XenoAI memakai Flask untuk backend dan menyediakan antarmuka WhatsApp serta Web PWA. Mode PC mendukung Ollama. Server VM dan Termux dapat memakai provider AI cloud. Data memory disimpan di `XenoMemory.json` pada mesin yang menjalankan backend.
 
@@ -49,10 +49,11 @@ Batasnya satu note hingga 12 MB. Voice note OGG/Opus diproses langsung oleh Gemi
 
 Sejak V1.9.2.3, XenoAI bisa menjawab voice note dengan voice note. Kamu juga bisa menulis “jawab pakai VN”. Backend membuat suara dengan Gemini dan memakai FFmpeg dengan encoder Opus untuk menyiapkan file WhatsApp. Jika suara gagal dibuat atau dikirim, XenoAI mengirim balasan teks. Video note secara default dijawab dengan teks.
 
-## Membuat gambar dan meminta tautan sumber
+## Meminta tautan sumber
 
-- **V1.9.2.4** — Tulis “Xeno, bikin gambar kucing di Bulan” di WhatsApp. XenoAI membuat satu gambar dari deskripsi dan mengirimkannya ke chat. Di grup, panggil XenoAI lewat tag atau reply seperti biasa.
-- **V1.9.2.5** — Tulis “Jelaskan kenapa langit biru dan sertakan sumber” atau lanjutkan obrolan dengan “Link sumbernya mana?” di WhatsApp atau Web PWA. XenoAI memakai Tavily dan mencantumkan URL dari hasil pencarian. Jika topik belum jelas, XenoAI meminta topiknya. Tautan dikirim lewat teks agar bisa dibuka.
+Tulis “Jelaskan kenapa langit biru dan sertakan sumber” atau lanjutkan obrolan dengan “Link sumbernya mana?” di WhatsApp atau Web PWA. XenoAI memakai Tavily dan mencantumkan URL dari hasil pencarian. Jika topik belum jelas, XenoAI meminta topiknya. Tautan dikirim lewat teks agar bisa dibuka.
+
+Pembuatan gambar dari deskripsi ditunda di V1.9.2.4.
 
 ## Panggilan keluarga di WhatsApp
 
@@ -109,8 +110,7 @@ Untuk menjalankan server sementara langsung dari HP Android:
 - `XENO_PORT`: port server Flask (default `5000`).
 - `XENO_WEB_TOKEN`: token acak panjang untuk akses dari perangkat selain PC/HP lokal.
 - `TAVILY_API_KEY`: opsional, untuk pencarian web.
-- `GEMINI_API_KEY`: diperlukan untuk gambar dan suara saat provider chat bukan Gemini. Jika provider chat Gemini, backend juga dapat memakai kredensial Gemini dari `XENO_AI_API_KEY`.
-- `XENO_IMAGE_MODEL`: model gambar Gemini (default `gemini-nano-banana-2.1`).
+- `GEMINI_API_KEY`: diperlukan untuk balasan suara saat provider chat bukan Gemini. Jika provider chat Gemini, backend juga dapat memakai kredensial Gemini dari `XENO_AI_API_KEY`.
 - `XENO_TTS_MODEL` dan `XENO_TTS_VOICE`: model Gemini TTS yang menghasilkan WAV serta nama suara (default `gemini-3.8-flash-lite-tts` dan `Kore`). Sediakan FFmpeg dengan encoder `libopus` di PATH layanan backend.
 - `OLLAMA_URL`, `OLLAMA_MODEL`, dan `XENO_OWNER_NUMBER` juga dapat diatur lewat environment variable atau default di `webhook_xeno.py`.
 

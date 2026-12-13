@@ -654,23 +654,18 @@ async function startXeno() {
                     const options = isGroup ? { quoted: message } : undefined;
                     let sent;
                     const media = result.media;
-                    let fallback = result.reply;
-                    if (media?.data && (media.kind === "image" || media.kind === "voice")) {
+                    if (media?.kind === "voice" && media.data) {
                         const bytes = Buffer.from(media.data, "base64");
-                        const content = media.kind === "voice"
-                            ? { audio: bytes, mimetype: media.mime_type, ptt: true }
-                            : { image: bytes, mimetype: media.mime_type, caption: result.reply };
                         try {
-                            sent = await sock.sendMessage(from, content, options);
+                            sent = await sock.sendMessage(from, {
+                                audio: bytes, mimetype: media.mime_type, ptt: true
+                            }, options);
                         } catch (error) {
                             console.warn("Pengiriman media gagal:", error.name);
-                            if (media.kind === "image") {
-                                fallback = "Gambarnya sudah dibuat, tapi gagal dikirim. Coba lagi nanti, ya.";
-                            }
                         }
                     }
                     if (!sent) {
-                        sent = await sock.sendMessage(from, { text: fallback }, options);
+                        sent = await sock.sendMessage(from, { text: result.reply }, options);
                     }
                     if (isGroup && result.search_query && sent?.key?.id) {
                         quotedSearches.set(from + "/" + sent.key.id, result.search_query);

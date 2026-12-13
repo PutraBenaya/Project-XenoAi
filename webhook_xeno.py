@@ -1378,7 +1378,7 @@ def get_ai_api_key():
     )
 
 
-def generate_media_part(model, prompt, generation_config, mime_types, max_bytes, *, api_version="v1beta"):
+def generate_media_part(model, prompt, generation_config, mime_types, max_bytes):
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key and get_ai_provider() == "gemini":
         api_key = get_ai_api_key()
@@ -1386,7 +1386,7 @@ def generate_media_part(model, prompt, generation_config, mime_types, max_bytes,
         raise ValueError("Model atau API key Gemini belum tersedia.")
 
     response = requests.post(
-        f"https://generativelanguage.googleapis.com/{api_version}/models/{model}:generateContent",
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
         headers={"x-goog-api-key": api_key},
         json={
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
@@ -1407,15 +1407,6 @@ def generate_media_part(model, prompt, generation_config, mime_types, max_bytes,
                 if 0 < len(decoded) <= max_bytes:
                     return mime, decoded
     raise ValueError("Gemini tidak mengembalikan media yang dapat dikirim.")
-
-
-def generate_whatsapp_image(prompt):
-    model = os.getenv("XENO_IMAGE_MODEL", "gemini-nano-banana-2.1").strip()
-    mime, picture = generate_media_part(
-        model, prompt, {"responseModalities": ["Image"]}, {"image/jpeg", "image/png"},
-        MAX_IMAGE_BYTES, api_version="v1",
-    )
-    return {"kind": "image", "mime_type": mime, "data": base64.b64encode(picture).decode("ascii")}
 
 
 def generate_whatsapp_voice(reply):
@@ -1767,19 +1758,8 @@ def message():
         else:
             effective_text = "Tolong analisa gambar ini."
 
-    image_request = IMAGE_REQUEST.match(text) if verified_whatsapp and not (images or video or audio) else None
-    if image_request:
-        prompt = text[image_request.end():].strip(" \t\r\n?.!")
-        if not prompt:
-            return jsonify({"reply": "Gambar seperti apa yang mau kubuat?"})
-        if len(prompt) > 2000:
-            return jsonify({"reply": "Deskripsi gambarnya kepanjangan. Coba ringkas sampai 2.000 karakter, ya."})
-        try:
-            media = generate_whatsapp_image(prompt)
-        except (requests.RequestException, ValueError, TypeError, AttributeError) as error:
-            print("Pembuatan gambar gagal:", type(error).__name__)
-            return jsonify({"reply": "Aku belum bisa membuat gambar itu. Coba deskripsi lain atau coba lagi nanti."})
-        return jsonify({"reply": "Ini gambar yang kamu minta.", "media": media})
+    if verified_whatsapp and not (images or video or audio) and IMAGE_REQUEST.match(text):
+        return jsonify({"reply": "Fitur buat gambar sedang ditunda."})
 
     wants_sources = bool(SOURCE_REQUEST.search(text))
     wants_voice = verified_whatsapp and (audio is not None or VOICE_REQUEST.search(text))
