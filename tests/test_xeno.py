@@ -644,6 +644,53 @@ class XenoTestCase(unittest.TestCase):
             search.assert_called_once_with("jadwal Formula 1")
             self.assertEqual(response.json["search_query"], "jadwal Formula 1")
 
+    def test_video_only_message_passes_native_media_to_gemini_without_storing_bytes(self):
+        video_b64 = base64.b64encode(b"\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isommp42").decode()
+        provider_result = MagicMock()
+        provider_result.json.return_value = {
+            "candidates": [{"content": {"parts": [{"text": "Video menampilkan latar merah."}]}}]
+        }
+        with (
+            patch.dict(os.environ, {"XENO_AI_PROVIDER": "gemini", "XENO_AI_API_KEY": "test-key"}),
+            patch.object(xeno.requests, "post", return_value=provider_result) as post,
+        ):
+            reply = self.client.post("/message", json={
+                "from": xeno.WEB_SENDER_ID, "text": "",
+                "video": {"mime_type": "video/mp4", "data": video_b64},
+            })
+            self.assertEqual(reply.status_code, 200)
+            self.assertIn("latar merah", reply.json["reply"])
+            parts = post.call_args.kwargs["json"]["contents"][-1]["parts"]
+            self.assertIn("Tolong analisis video ini.", parts[0]["text"])
+            self.assertEqual(parts[1]["inlineData"], {"mimeType": "video/mp4", "data": video_b64})
+
+        history = xeno.conversation_history[xeno.OWNER_NUMBER]
+        self.assertIn("[User mengirim video]", history[0]["content"])
+        self.assertNotIn(video_b64, json.dumps(history))
+
+    def test_video_validates_mime_content_and_request_limits(self):
+        video_b64 = base64.b64encode(b"\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isommp42").decode()
+        clip = {"mime_type": "video/mp4", "data": video_b64}
+        payload = {"from": xeno.WEB_SENDER_ID, "video": clip}
+        for video in (
+            {"mime_type": "application/octet-stream", "data": video_b64},
+            {"mime_type": "video/webm", "data": video_b64},
+            {"mime_type": "video/mp4", "data": "!bad!"},
+        ):
+            self.assertEqual(self.client.post("/message", json={**payload, "video": video}).status_code, 400)
+        with patch.object(xeno, "MAX_VIDEO_BYTES", 6):
+            too_large = self.client.post("/message", json=payload)
+            self.assertEqual(too_large.status_code, 400)
+            self.assertIn("12 MB", too_large.json["reply"])
+        with patch.dict(xeno.app.config, {"MAX_CONTENT_LENGTH": 25}):
+            oversized_request = self.client.post("/message", json=payload)
+            self.assertEqual(oversized_request.status_code, 413)
+            self.assertIn("Lampiran", oversized_request.json["reply"])
+        with patch.dict(os.environ, {"XENO_AI_PROVIDER": "openai_compat"}):
+            unsupported = self.client.post("/message", json=payload)
+            self.assertEqual(unsupported.status_code, 400)
+            self.assertIn("gemini", unsupported.json["reply"])
+
     def test_logs_endpoint_requires_token_on_remote(self):
         xeno.append_log("Baris log tes")
         res_remote_denied = self.client.get("/logs", environ_base={"REMOTE_ADDR": "192.168.1.50"})

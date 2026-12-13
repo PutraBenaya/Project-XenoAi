@@ -4,7 +4,7 @@
 
 **Asisten AI pribadi untuk WhatsApp dan Web PWA. XenoAI berjalan di server VM Ubuntu, PC Windows dengan Ollama, atau Android lewat Termux.**
 
-[![Version](https://img.shields.io/badge/Version-v1.9.1.5.3-blue?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.5.3)
+[![Version](https://img.shields.io/badge/Version-v1.9.2-blue?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2)
 [![Next](https://img.shields.io/badge/Target-v2.0-purple?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases)
 [![WhatsApp](https://img.shields.io/badge/WhatsApp-Baileys-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)](https://github.com/WhiskeySockets/Baileys)
 [![Backend](https://img.shields.io/badge/Backend-Python%20Flask-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://flask.palletsprojects.com/)
@@ -20,7 +20,7 @@
 
 **V1.9** menambahkan deployment di server XenoAI pada VM Ubuntu 24.04 LTS. Backend Flask dan bridge WhatsApp berjalan sebagai layanan `systemd` dan dimulai saat VM menyala. Mode PC dengan Ollama dan mode Android dengan Termux tetap tersedia.
 
-## Arsitektur Sistem (V1.9.1.5.3)
+## Arsitektur Sistem (V1.9.2)
 
 ```mermaid
 flowchart LR
@@ -40,19 +40,20 @@ flowchart LR
 
 - **WhatsApp Bridge ([`XenoAi.js`](XenoAi.js))**: Konektor `@whiskeysockets/baileys` (`fetchLatestBaileysVersion`), filter pesan lama, daftar chat ter-exclude, dan pengunduhan gambar masuk (`imageMessage`).
 - **Link Analyzer ([`link_analyzer.py`](link_analyzer.py))**: Mengekstrak & menganalisa tautan YouTube, TikTok, Instagram, serta web umum lengkap dengan proteksi SSRF.
-- **Web PWA ([`static/`](static/))**: Antarmuka chat gelap (*dark UI*), tombol **Foto** + paste screenshot + kompresi gambar, *push-to-talk*, live log drawer (`GET /logs`), dan fallback `speechSynthesis`.
-- **Backend Core ([`webhook_xeno.py`](webhook_xeno.py))**: Mengatur validasi token (`guard_remote`), perintah aplikasi PC Windows (`PC_APPS`), memory persisten thread-safe (`XenoMemory.json`), deteksi bahasa/konteks/mood, privasi owner seimbang, analisa gambar multimodal, pencarian web Tavily, serta routing multi-provider AI.
+- **Web PWA ([`static/`](static/))**: Antarmuka chat gelap (*dark UI*), tombol **Media**, paste screenshot, dan kompresi gambar, *push-to-talk*, live log drawer (`GET /logs`), dan fallback `speechSynthesis`.
+- **Backend Core ([`webhook_xeno.py`](webhook_xeno.py))**: Mengatur validasi token (`guard_remote`), perintah aplikasi PC Windows (`PC_APPS`), memory persisten thread-safe (`XenoMemory.json`), deteksi bahasa/konteks/mood, privasi owner seimbang, analisa gambar dan video multimodal, pencarian web Tavily, serta routing multi-provider AI.
 - **Optional Local TTS ([`tts_server.py`](tts_server.py))**: Server suara lokal berbasis OmniVoice (port `5001`) khusus PC.
 
 ---
 
-## Fitur Utama (V1.9.1.5.3)
+## Fitur Utama (V1.9.2)
 
 | Komponen | Deskripsi |
 | :--- | :--- |
 | **Multi-Provider AI & Vision** | Mendukung `ollama` (`qwen3:8b`, opsional `XENO_OLLAMA_VISION_MODEL`), `gemini` (`gemini-3.5-flash-lite` multimodal), dan `openai_compat` (Groq/OpenRouter). |
 | **Analisa Link** | Otomatis menganalisa link YouTube (oEmbed/metadata/transkrip), TikTok (redirect + oEmbed), Instagram (metadata publik), dan artikel web dengan SSRF guard. |
 | **Analisa Gambar** | Kirim atau paste foto lewat Web UI dan WhatsApp (`imageMessage`) dengan validasi MIME/ukuran (maks. 3 gambar, 6 MB/gambar). |
+| **Analisis Video** | Lampirkan satu klip MP4, WebM, MOV, atau 3GP hingga 12 MB melalui WhatsApp atau Web PWA. Gemini menganalisis visual dan audio (jika tersedia). |
 | **Percakapan Multibahasa** | Balasan mengikuti bahasa percakapan sesuai kemampuan model, termasuk bahasa Jepang. Bahasa mikrofon Web PWA dapat dipilih berdasarkan dukungan browser. |
 | **Mention di Grup WhatsApp** | Panggil XenoAI dengan tag @ atau reply langsung ke pesannya di grup yang diizinkan. XenoAI memakai kutipan sebagai konteks untuk balasan. |
 | **Reply berantai dan gaya per anggota** | XenoAI membalas di thread WhatsApp, memakai kutipan yang dipilih sebagai konteks, dan mengikuti sapaan serta gaya anggota yang sedang mengobrol. Jika data terkini diminta dalam reply, XenoAI dapat mengulang pencarian Tavily untuk topiknya. |
@@ -183,7 +184,8 @@ python -m unittest discover -s tests -v
 | **v1.9.1.5** | Released | Balasan di grup WhatsApp hanya untuk mention langsung ke akun XenoAI. | [`v1.9.1.5`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.5) |
 | **v1.9.1.5.1** | Released | Perbaikan tag grup. Reply perlu tag langsung ke XenoAI di teks atau caption pesan baru. | [`v1.9.1.5.1`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.5.1) |
 | **v1.9.1.5.2** | Released | Reply langsung ke pesan XenoAI di grup berfungsi tanpa tag dan membawa konteks kutipan. | [`v1.9.1.5.2`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.5.2) |
-| **v1.9.1.5.3** | Latest | Reply berantai dengan pencarian terbaru, sapaan per anggota grup, dan gaya respons dinamis. | [`v1.9.1.5.3`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.5.3) |
+| **v1.9.1.5.3** | Released | Reply berantai dengan pencarian terbaru, sapaan per anggota grup, dan gaya respons dinamis. | [`v1.9.1.5.3`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.5.3) |
+| **v1.9.2** | Latest | Analisis video multimodal Gemini lewat WhatsApp dan Web PWA. | [`v1.9.2`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2) |
 | **v2.0.0** | Next | Analisa video, penyempurnaan schema memory, parser bahasa lebih fleksibel, HTTPS tepercaya untuk HP, dan perluasan integrasi perangkat. | — |
 
 ### Roadmap Menuju V2.0
@@ -192,7 +194,7 @@ python -m unittest discover -s tests -v
 - [x] Structured memory (`name`, `age`, `work`, `education.campus`, `education.major`) & penghapusan field spesifik
 - [x] Web PWA, *push-to-talk*, multi-provider AI, dukungan Termux Android, analisa link, analisa gambar, bilingual, & live log panel
 - [x] Menjalankan XenoAI di server VM Ubuntu dengan layanan `systemd`
-- [ ] Menambahkan analisa video (ekstraksi frame / multimodal video)
+- [x] Analisis video multimodal via Gemini di WhatsApp dan Web PWA
 - [ ] Memperluas schema memory (`skills`, `hobby`, `experience`, preferensi)
 - [x] Melonggarkan parser perintah memory & variasi kata ganti (`halo xeno ...`, `inget`, `gue`/`gua`/`gw`/`aku`/`saya`)
 - [ ] Menyediakan HTTPS tepercaya untuk akses mikrofon & PWA lintas perangkat

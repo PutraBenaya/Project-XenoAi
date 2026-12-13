@@ -10,6 +10,8 @@ const { familyNicknameAction, readFamilyNicknameConfig } = require("./family_nic
 const { readAddressedMessage } = require("./group_mentions");
 
 const MAX_WA_IMAGE_BYTES = 6 * 1024 * 1024;
+const MAX_WA_VIDEO_BYTES = 12 * 1024 * 1024;
+const WA_VIDEO_TYPES = new Set(["video/mp4", "video/webm", "video/quicktime", "video/3gpp"]);
 const familyNicknameConfig = readFamilyNicknameConfig(process.env);
 const bridgeToken = process.env.XENO_WA_BRIDGE_TOKEN || "";
 
@@ -115,6 +117,33 @@ function sendToPython(data) {
 
     });
 
+}
+
+
+async function downloadVideoPayload(message, videoMessage) {
+    const mime_type = (videoMessage.mimetype || "video/mp4").split(";", 1)[0].trim().toLowerCase();
+    if (!WA_VIDEO_TYPES.has(mime_type)) {
+        return { error: "Pilih video berformat MP4, WebM, MOV, atau 3GP." };
+    }
+    const oversized = { error: "Ukuran video terlalu besar. Maksimal 12 MB per pesan." };
+    if (Number(videoMessage.fileLength) > MAX_WA_VIDEO_BYTES) {
+        return oversized;
+    }
+
+    const stream = await downloadMediaMessage(message, "stream", {});
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of stream) {
+        size += chunk.length;
+        if (size > MAX_WA_VIDEO_BYTES) {
+            return oversized;
+        }
+        chunks.push(chunk);
+    }
+    if (!size) {
+        return { error: "File video kosong." };
+    }
+    return { video: { mime_type, data: Buffer.concat(chunks, size).toString("base64") } };
 }
 
 
@@ -425,11 +454,14 @@ async function startXeno() {
                 unwrapMessageContent(message.message) || {};
 
             const imageMsg = content.imageMessage;
+            const videoMsg = content.videoMessage ||
+                (content.documentMessage?.mimetype?.startsWith("video/") ? content.documentMessage : null);
 
             const directText =
                 content.conversation ||
                 content.extendedTextMessage?.text ||
                 imageMsg?.caption ||
+                videoMsg?.caption ||
                 "";
 
             const addressed = readAddressedMessage(
@@ -474,6 +506,23 @@ async function startXeno() {
             }
 
 
+            let video;
+            if (videoMsg) {
+                let result;
+                try {
+                    result = await downloadVideoPayload(message, videoMsg);
+                } catch (error) {
+                    console.error("Gagal mengunduh video WhatsApp:", error.message);
+                    result = { error: "Gagal mengunduh video. Coba kirim ulang." };
+                }
+                if (result.error) {
+                    await sock.sendMessage(from, { text: result.error }, isGroup ? { quoted: message } : undefined);
+                    continue;
+                }
+                video = result.video;
+            }
+            const hasMedia = images.length > 0 || Boolean(video);
+
             // ======================================
             // LOG PESAN
             // ======================================
@@ -504,10 +553,10 @@ async function startXeno() {
             // BUKAN PESAN TEKS ATAU GAMBAR
             // ======================================
 
-            if (!isGroup && !text.trim() && images.length === 0) {
+            if (!isGroup && !text.trim() && !hasMedia) {
 
                 console.log(
-                    "Pesan bukan teks atau gambar, dilewati."
+                    "Pesan tanpa teks atau lampiran, dilewati."
                 );
 
                 continue;
@@ -519,7 +568,7 @@ async function startXeno() {
             // ======================================
 
             try {
-                if (isGroup && /^[\s,.;:!?-]*$/u.test(text) && images.length === 0) {
+                if (isGroup && /^[\s,.;:!?-]*$/u.test(text) && !hasMedia) {
                     await sock.sendMessage(from, { text: "Aku di sini. Ada yang bisa kubantu?" }, { quoted: message });
                     continue;
                 }
@@ -533,7 +582,7 @@ async function startXeno() {
                     text, message.key, familyNicknameConfig, sock.signalRepository?.lidMapping
                 );
                 const nicknameReply = nickname?.correction ||
-                    (!nickname?.text && images.length === 0 ? nickname?.greeting : null);
+                    (!nickname?.text && !hasMedia ? nickname?.greeting : null);
                 if (nicknameReply) {
                     await sock.sendMessage(from, { text: nicknameReply });
                     continue;
@@ -557,6 +606,9 @@ async function startXeno() {
 
                 if (images.length > 0) {
                     payload.images = images;
+                }
+                if (video) {
+                    payload.video = video;
                 }
 
                 let result = await sendToPython(payload);

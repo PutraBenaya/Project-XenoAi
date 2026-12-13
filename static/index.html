@@ -66,7 +66,7 @@
 <div id="previewBar">
   <img id="previewImg" alt="Preview">
   <span id="previewName"></span>
-  <button id="clearImg" type="button" title="Hapus gambar">×</button>
+  <button id="clearImg" type="button" title="Hapus lampiran">×</button>
 </div>
 
 <div id="speechOptions" hidden>
@@ -88,10 +88,10 @@
 </div>
 
 <div id="bar">
-  <input id="imageInput" type="file" accept="image/*" hidden>
-  <button id="imgBtn" type="button" title="Kirim gambar">Foto</button>
+  <input id="mediaInput" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,video/3gpp,.mov,.3gp" hidden>
+  <button id="mediaBtn" type="button" title="Lampirkan gambar atau video">Media</button>
   <button id="mic" title="Tekan, lalu bicara">Mic</button>
-  <input id="input" placeholder="Ketik, tempel link, atau kirim foto..." autocomplete="off">
+  <input id="input" placeholder="Ketik, tempel link, atau lampirkan media..." autocomplete="off">
   <button id="send">Kirim</button>
   <button id="speak" title="Suara balasan">Suara</button>
 </div>
@@ -105,8 +105,12 @@ const speechLang = document.getElementById("speechLang");
 const speakBtn = document.getElementById("speak");
 const statusEl = document.getElementById("status");
 const installBtn = document.getElementById("install");
-const imageInput = document.getElementById("imageInput");
-const imgBtn = document.getElementById("imgBtn");
+const mediaInput = document.getElementById("mediaInput");
+const mediaBtn = document.getElementById("mediaBtn");
+const MAX_VIDEO_BYTES = 12 * 1024 * 1024;
+const VIDEO_MIME_BY_EXTENSION = {
+  mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime", "3gp": "video/3gpp"
+};
 const previewBar = document.getElementById("previewBar");
 const previewImg = document.getElementById("previewImg");
 const previewName = document.getElementById("previewName");
@@ -118,7 +122,8 @@ const refreshLogsBtn = document.getElementById("refreshLogs");
 
 let speakEnabled = true;
 let listening = false;
-let pendingImage = null;
+let pendingAttachment = null;
+let attachmentSelection = 0;
 let logTimer = null;
 
 // ---------- Instalasi PWA ----------
@@ -183,10 +188,12 @@ function addMsg(text, cls, imageDataUrl) {
 
 function setStatus(t) { statusEl.textContent = t; }
 
-function clearPendingImage() {
-  pendingImage = null;
-  imageInput.value = "";
-  previewImg.src = "";
+function clearPendingAttachment() {
+  attachmentSelection++;
+  pendingAttachment = null;
+  mediaInput.value = "";
+  previewImg.removeAttribute("src");
+  previewImg.hidden = true;
   previewName.textContent = "";
   previewBar.classList.remove("show");
 }
@@ -234,28 +241,59 @@ function fileToImagePayload(file) {
   });
 }
 
-async function attachImageFile(file) {
-  if (!file || !file.type.startsWith("image/")) {
-    addMsg("Pilih file gambar yang valid (JPG, PNG, WebP, GIF).", "sys");
+function fileToVideoPayload(file, mime_type) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Gagal membaca video"));
+    reader.onload = () => {
+      const dataUrl = reader.result;
+      resolve({ mime_type, data: dataUrl.slice(dataUrl.indexOf(",") + 1) });
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function attachMediaFile(file) {
+  const selection = ++attachmentSelection;
+  const image = file.type.startsWith("image/");
+  const mime = file.type.split(";", 1)[0].toLowerCase();
+  const extension = file.name.split(".").pop().toLowerCase();
+  const videoType = Object.values(VIDEO_MIME_BY_EXTENSION).includes(mime)
+    ? mime : VIDEO_MIME_BY_EXTENSION[extension];
+
+  if (!image && !videoType) {
+    addMsg("Pilih gambar atau video MP4, WebM, MOV, atau 3GP.", "sys");
+    setStatus("siap");
     return;
   }
+  if (!image && (!file.size || file.size > MAX_VIDEO_BYTES)) {
+    addMsg(file.size ? "Video maksimal 12 MB per pesan." : "File video kosong.", "sys");
+    setStatus("siap");
+    return;
+  }
+  const kind = image ? "gambar" : "video";
+  setStatus("menyiapkan " + kind + "...");
   try {
-    setStatus("menyiapkan gambar...");
-    pendingImage = await fileToImagePayload(file);
-    previewImg.src = pendingImage.previewUrl;
-    previewName.textContent = file.name || "gambar";
+    const media = image ? await fileToImagePayload(file) : await fileToVideoPayload(file, videoType);
+    if (selection !== attachmentSelection) return;
+    pendingAttachment = { ...media, kind, name: file.name || kind };
+    previewImg.hidden = !image;
+    if (image) previewImg.src = pendingAttachment.previewUrl;
+    else previewImg.removeAttribute("src");
+    previewName.textContent = pendingAttachment.name;
     previewBar.classList.add("show");
   } catch (err) {
-    addMsg("Gagal memproses gambar.", "sys");
+    if (selection !== attachmentSelection) return;
+    addMsg("Gagal memproses " + kind + ".", "sys");
   }
   setStatus("siap");
 }
 
-imgBtn.onclick = () => imageInput.click();
-clearImgBtn.onclick = clearPendingImage;
-imageInput.onchange = (e) => {
+mediaBtn.onclick = () => mediaInput.click();
+clearImgBtn.onclick = clearPendingAttachment;
+mediaInput.onchange = (e) => {
   const file = e.target.files && e.target.files[0];
-  if (file) attachImageFile(file);
+  if (file) attachMediaFile(file);
 };
 input.addEventListener("paste", (e) => {
   const items = e.clipboardData && e.clipboardData.items;
@@ -265,7 +303,7 @@ input.addEventListener("paste", (e) => {
       const file = item.getAsFile();
       if (file) {
         e.preventDefault();
-        attachImageFile(file);
+        attachMediaFile(file);
       }
       break;
     }
@@ -273,10 +311,12 @@ input.addEventListener("paste", (e) => {
 });
 
 // ---------- Kirim ke Xeno (endpoint /message) ----------
-function postMessage(text, images) {
+function postMessage(text, attachment) {
   const payload = { from: WEB_SENDER_ID, text };
-  if (images && images.length) {
-    payload.images = images.map(({ mime_type, data }) => ({ mime_type, data }));
+  if (attachment) {
+    const media = { mime_type: attachment.mime_type, data: attachment.data };
+    if (attachment.kind === "video") payload.video = media;
+    else payload.images = [media];
   }
   return fetch("/message", {
     method: "POST",
@@ -287,15 +327,17 @@ function postMessage(text, images) {
 
 async function sendToXeno(text) {
   text = text.trim();
-  const imgToSend = pendingImage;
-  if (!text && !imgToSend) return;
+  const attachment = pendingAttachment;
+  if (!text && !attachment) return;
 
-  const images = imgToSend ? [imgToSend] : [];
-  addMsg(text || "(Analisa gambar)", "user", imgToSend ? imgToSend.previewUrl : null);
-  clearPendingImage();
+  const localText = attachment?.kind === "video"
+    ? ["Video: " + attachment.name, text].filter(Boolean).join("\n")
+    : text || "(Analisa gambar)";
+  addMsg(localText, "user", attachment?.previewUrl || null);
+  clearPendingAttachment();
   setStatus("Xeno berpikir...");
   try {
-    let res = await postMessage(text, images);
+    let res = await postMessage(text, attachment);
 
     if (res.status === 401) {
       const t = prompt("Masukkan token akses Xeno:");
@@ -305,7 +347,7 @@ async function sendToXeno(text) {
         return;
       }
       saveToken(t.trim());
-      res = await postMessage(text, images);
+      res = await postMessage(text, attachment);
 
       if (res.status === 401) {
         saveToken("");
