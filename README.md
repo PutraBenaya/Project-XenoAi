@@ -188,6 +188,9 @@ python -m unittest discover -s tests -v
 | **v1.9.1.5.3** | Released | Reply berantai dengan pencarian terbaru, sapaan per anggota grup, dan gaya respons dinamis. | [`v1.9.1.5.3`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.5.3) |
 | **v1.9.2** | Released | Analisis video multimodal Gemini lewat WhatsApp dan Web PWA. | [`v1.9.2`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2) |
 | **v1.9.2.1** | Latest | Balasan teks untuk voice note dan video note WhatsApp menggunakan Gemini. | [`v1.9.2.1`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.1) |
+| **v1.9.2.3** | Planned | Mengirim balasan berupa voice note (VN) di WhatsApp. | — |
+| **v1.9.2.4** | Planned | Membuat gambar berdasarkan permintaan pengguna. | — |
+| **v1.9.2.5** | Planned | Mengirim tautan sumber yang relevan dengan informasi yang diminta pengirim pesan. | — |
 | **v2.0.0** | Next | Analisa video, penyempurnaan schema memory, parser bahasa lebih fleksibel, HTTPS tepercaya untuk HP, dan perluasan integrasi perangkat. | — |
 
 ### Roadmap Menuju V2.0
