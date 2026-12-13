@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from urllib.parse import urlsplit
 
 from guest_topics import GuestTopics, canonical_guest_id, is_direct_whatsapp_id
 from link_analyzer import analyze_links_in_text
@@ -266,10 +267,14 @@ def get_tavily_client():
 
 
 def search_web(query):
+    return search_with_sources(query)[0]
+
+
+def search_with_sources(query):
     api_key = os.getenv("TAVILY_API_KEY")
 
     if not api_key:
-        return "Tavily API key belum tersedia."
+        return "Tavily API key belum tersedia.", []
 
     try:
         client = get_tavily_client()
@@ -294,14 +299,23 @@ def search_web(query):
         results = response.get("results", [])
 
         if not results:
-            return "Tidak ada hasil pencarian."
+            return "Tidak ada hasil pencarian.", []
 
         output = []
+        sources = []
 
         for item in results:
             title = item.get("title", "Tanpa judul")
             content = item.get("content", "")[:500]
             url = item.get("url", "")
+            if isinstance(url, str) and not any(c.isspace() for c in url):
+                try:
+                    parsed = urlsplit(url)
+                except ValueError:
+                    parsed = None
+                if parsed and parsed.scheme in {"http", "https"} and parsed.hostname and parsed.username is None:
+                    if url not in sources:
+                        sources.append(url)
 
             output.append(
                 f"Judul: {title}\n"
@@ -309,11 +323,11 @@ def search_web(query):
                 f"Sumber: {url}"
             )
 
-        return "\n\n".join(output)
+        return "\n\n".join(output), sources
 
     except Exception as error:
-        print("Tavily error:", error)
-        return "Pencarian web gagal."
+        print("Tavily error:", type(error).__name__)
+        return "Pencarian web gagal.", []
 
 
 # ==========================================
@@ -983,6 +997,47 @@ FRESHNESS_FILLERS = {
 }
 
 
+SOURCE_REQUEST = re.compile(
+    r"^\s*(?:sumber|sources?|referensi)[\s?!.,]*$|"
+    r"\b(?:link\s+(?:sumber(?:nya)?|sources?)|sumbernya|referensinya|"
+    r"(?:kirim(?:in|kan)?|kasih|minta|cari(?:kan)?|sertakan|cantumkan|beri(?:kan)?)\s+"
+    r"(?:aku\s+|gue\s+)?(?:sumber|referensi|(?:link|tautan)(?:nya|\s+sumber)?|sources?)|"
+    r"(?:cite|with|send|provide|include|show)\s+(?:me\s+|the\s+)?(?:your\s+)?(?:sources?|citations?))\b",
+    re.IGNORECASE,
+)
+SOURCE_FILLERS = re.compile(
+    r"\b(?:dan|sama|dong|deh|ya|mana|apa|ada|itu|tadi|yang|ini|tolong|bisa|"
+    r"coba|kirim(?:in|kan)?|kasih|minta|buat|untuk|tentang|dari|asli|xeno(?:ai)?|"
+    r"please|what|where|is|are|and|can|you|send|me|the|for|of|that|this)\b",
+    re.IGNORECASE,
+)
+IMAGE_REQUEST = re.compile(
+    r"^\s*/?(?:(?:halo\s+)?xeno(?:ai)?[\s,.:]+)?(?:(?:tolong|coba|bisa)\s+)?"
+    r"(?:bikin(?:in)?|buat(?:kan|in)?|gambar(?:kan|in)|generate|create|draw|render)\s+"
+    r"(?:a\s+|an\s+|me\s+)?(?:gambar|image|ilustrasi|illustration|poster|picture|foto)"
+    r"(?=\s|[:?,.!]|$)[\s:,-]*",
+    re.IGNORECASE,
+)
+VOICE_REQUEST = re.compile(
+    r"\b(?:balas|jawab|bales|reply|respond)\s+(?:(?:pakai|pake|dengan|lewat|via|with|as)\s+)?"
+    r"(?:vn|voice\s+(?:note|message)|pesan\s+suara)\b",
+    re.IGNORECASE,
+)
+REPLY_URL = re.compile(r"(?:https?://|www\.)[^\s<>()\[\]]+", re.IGNORECASE)
+
+
+def source_query_for_message(text, previous_query, quoted_text, history):
+    current = SOURCE_REQUEST.sub(" ", text)
+    if re.search(r"\w", SOURCE_FILLERS.sub(" ", current)):
+        return current.strip(" ,.:;?!-")[:500]
+    if previous_query or quoted_text:
+        return previous_query or quoted_text[:500]
+    for turn in reversed(history[:-1]):
+        if turn["role"] == "user" and not SOURCE_REQUEST.search(turn["content"]):
+            return turn["content"][:500]
+    return ""
+
+
 def web_query_for_message(text, quoted_text, previous_query=""):
     command, _, query = text.strip().partition(" ")
     if command.casefold() in {"cari", "search", "web"}:
@@ -1315,6 +1370,72 @@ def get_ai_api_key():
     )
 
 
+def generate_media_part(model, prompt, generation_config, mime_types, max_bytes, *, api_version="v1beta"):
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key and get_ai_provider() == "gemini":
+        api_key = get_ai_api_key()
+    if not api_key or not re.fullmatch(r"[a-zA-Z0-9._-]+", model):
+        raise ValueError("Model atau API key Gemini belum tersedia.")
+
+    response = requests.post(
+        f"https://generativelanguage.googleapis.com/{api_version}/models/{model}:generateContent",
+        headers={"x-goog-api-key": api_key},
+        json={
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": generation_config,
+        },
+        timeout=75,
+    )
+    response.raise_for_status()
+    for candidate in response.json().get("candidates", []):
+        for part in candidate.get("content", {}).get("parts", []):
+            if part.get("thought"):
+                continue
+            media = part.get("inlineData", {})
+            mime = media.get("mimeType")
+            encoded = media.get("data")
+            if mime in mime_types and encoded and len(encoded) <= 4 * ((max_bytes + 2) // 3):
+                decoded = base64.b64decode(encoded, validate=True)
+                if 0 < len(decoded) <= max_bytes:
+                    return mime, decoded
+    raise ValueError("Gemini tidak mengembalikan media yang dapat dikirim.")
+
+
+def generate_whatsapp_image(prompt):
+    model = os.getenv("XENO_IMAGE_MODEL", "gemini-nano-banana-2.1").strip()
+    mime, picture = generate_media_part(
+        model, prompt, {"responseModalities": ["Image"]}, {"image/jpeg", "image/png"},
+        MAX_IMAGE_BYTES, api_version="v1",
+    )
+    return {"kind": "image", "mime_type": mime, "data": base64.b64encode(picture).decode("ascii")}
+
+
+def generate_whatsapp_voice(reply):
+    encoder = shutil.which("ffmpeg")
+    if not encoder:
+        raise FileNotFoundError("FFmpeg tidak tersedia.")
+    model = os.getenv("XENO_TTS_MODEL", "gemini-3.8-flash-lite-tts").strip()
+    voice = os.getenv("XENO_TTS_VOICE", "Kore").strip()
+    _, wav = generate_media_part(
+        model, reply, {
+            "responseModalities": ["AUDIO"],
+            "speechConfig": {"voiceConfig": {"voice": voice}},
+        }, {"audio/wav", "audio/x-wav", "audio/wave"}, MAX_AUDIO_BYTES,
+    )
+    result = subprocess.run(
+        [encoder, "-hide_banner", "-loglevel", "error", "-f", "wav", "-i", "pipe:0",
+         "-t", "120", "-vn", "-ac", "1", "-ar", "48000", "-c:a", "libopus",
+         "-application", "voip", "-f", "ogg", "pipe:1"],
+        input=wav, capture_output=True, check=True, timeout=15,
+    )
+    if not result.stdout.startswith(b"OggS"):
+        raise ValueError("Konversi voice note gagal.")
+    return {
+        "kind": "voice", "mime_type": "audio/ogg; codecs=opus",
+        "data": base64.b64encode(result.stdout).decode("ascii"),
+    }
+
+
 def get_active_model_name(provider=None):
     explicit = os.getenv("XENO_AI_MODEL", AI_MODEL).strip()
     if explicit:
@@ -1560,6 +1681,7 @@ def message():
     )
     verified_direct_chat = verified_bridge and is_direct_whatsapp_id(from_number)
     verified_group = verified_bridge and from_number.endswith("@g.us")
+    verified_whatsapp = verified_direct_chat or verified_group
     quoted_text = data.get("wa_quoted_text")
     quoted_text = quoted_text.strip()[:4000] if verified_group and isinstance(quoted_text, str) else ""
     group_member = data.get("wa_group_member")
@@ -1636,6 +1758,23 @@ def message():
             effective_text = "Tolong analisis video ini. Kalau pengirim berbicara padamu, tanggapi isi pesannya."
         else:
             effective_text = "Tolong analisa gambar ini."
+
+    image_request = IMAGE_REQUEST.match(text) if verified_whatsapp and not (images or video or audio) else None
+    if image_request:
+        prompt = text[image_request.end():].strip(" \t\r\n?.!")
+        if not prompt:
+            return jsonify({"reply": "Gambar seperti apa yang mau kubuat?"})
+        if len(prompt) > 2000:
+            return jsonify({"reply": "Deskripsi gambarnya kepanjangan. Coba ringkas sampai 2.000 karakter, ya."})
+        try:
+            media = generate_whatsapp_image(prompt)
+        except (requests.RequestException, ValueError, TypeError, AttributeError) as error:
+            print("Pembuatan gambar gagal:", type(error).__name__)
+            return jsonify({"reply": "Aku belum bisa membuat gambar itu. Coba deskripsi lain atau coba lagi nanti."})
+        return jsonify({"reply": "Ini gambar yang kamu minta.", "media": media})
+
+    wants_sources = bool(SOURCE_REQUEST.search(text))
+    wants_voice = verified_whatsapp and (audio is not None or VOICE_REQUEST.search(text))
 
     if text.strip():
         # Aksi perangkat diproses secara deterministik, sebelum AI menjawab.
@@ -1841,12 +1980,21 @@ ATURAN PENGGUNAAN HASIL LINK:
         previous_query.strip()[:500]
         if verified_group and quoted_text and isinstance(previous_query, str) else ""
     )
-    query = web_query_for_message(effective_text, quoted_text, previous_query)
+    sources = []
+    if wants_sources:
+        query = source_query_for_message(text, previous_query, quoted_text, history_snapshot)
+        if not query:
+            return jsonify({"reply": "Kamu mau link sumber untuk topik apa?"})
+    else:
+        query = web_query_for_message(effective_text, quoted_text, previous_query)
     if query:
         print("\n=== TAVILY WEB SEARCH ===")
         print("Panjang kueri:", len(query))
 
-        web_result = search_web(query)
+        if wants_sources:
+            web_result, sources = search_with_sources(query)
+        else:
+            web_result = search_web(query)
         print("Panjang hasil Tavily:", len(web_result))
         web_context = f"""
 HASIL PENCARIAN WEB UNTUK MENJAWAB USER:
@@ -1869,6 +2017,11 @@ ATURAN PENGGUNAAN HASIL:
 8. Jika hasil pencarian kosong, gagal, atau API key tidak tersedia,
    sampaikan bahwa data terbaru belum bisa diverifikasi. Jangan gunakan kutipan lama sebagai bukti terbaru.
 """
+        if wants_sources:
+            web_context += (
+                "\nPengguna meminta sumber. Jawab singkat berdasarkan hasil yang relevan dengan kueri. "
+                "Sistem akan menambahkan tautannya. Tulis jawaban tanpa URL atau bagian Sumber."
+            )
     elif quoted_text and FRESHNESS_REQUEST.search(effective_text):
         web_context = (
             "Pengguna meminta informasi terbaru. Hasil web belum tersedia untuk pertanyaan ini. "
@@ -1940,6 +2093,12 @@ ATURAN PENGGUNAAN HASIL:
         )
 
         reply = remove_emoji(reply)
+        if wants_sources:
+            reply = REPLY_URL.sub("", reply).strip()
+            if sources:
+                reply += "\n\nSumber:\n" + "\n".join(f"- {url}" for url in sources)
+            else:
+                reply += "\n\nAku belum menemukan tautan sumber yang bisa kubagikan."
 
         # ----------------------------------
         # SIMPAN BALASAN XENO
@@ -1961,6 +2120,11 @@ ATURAN PENGGUNAAN HASIL:
         response = {"reply": reply}
         if verified_group and query:
             response["search_query"] = query
+        if wants_voice and not wants_sources and reply.strip():
+            try:
+                response["media"] = generate_whatsapp_voice(reply)
+            except (requests.RequestException, ValueError, TypeError, AttributeError, OSError, subprocess.SubprocessError) as error:
+                print("Pembuatan voice note gagal:", type(error).__name__)
         return jsonify(response)
 
     except VisionNotSupportedError as error:
@@ -1975,6 +2139,11 @@ ATURAN PENGGUNAAN HASIL:
         print("\n=== ERROR AI PROVIDER ===")
         print(error)
 
+        if wants_sources and sources:
+            response = {"reply": "Sumber yang kutemukan:\n" + "\n".join(f"- {url}" for url in sources)}
+            if verified_group and query:
+                response["search_query"] = query
+            return jsonify(response)
         return jsonify({
             "reply": "Bentar, otak Xeno lagi loading."
         }), 500

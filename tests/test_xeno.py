@@ -644,6 +644,70 @@ class XenoTestCase(unittest.TestCase):
             search.assert_called_once_with("jadwal Formula 1")
             self.assertEqual(response.json["search_query"], "jadwal Formula 1")
 
+    def test_whatsapp_image_generation_requires_a_verified_bridge(self):
+        data = {"from": "12025550124@s.whatsapp.net", "text": "Xeno, bikinin gambar kucing di Bulan"}
+        media = {"kind": "image", "mime_type": "image/png", "data": "aW1hZ2U="}
+        with (
+            patch.object(xeno, "WA_BRIDGE_TOKEN", "test-bridge-token"),
+            patch.object(xeno, "generate_ai_reply", return_value="Teks biasa."),
+            patch.object(xeno, "generate_whatsapp_image", return_value=media) as generate,
+        ):
+            self.assertNotIn("media", self.client.post("/message", json=data).json)
+            result = self.client.post("/message", json=data, headers={
+                "X-Xeno-Bridge-Token": "test-bridge-token",
+            }).json
+            self.assertEqual(result["media"], media)
+            generate.assert_called_once_with("kucing di Bulan")
+
+    def test_whatsapp_voice_reply_uses_audio_and_falls_back_to_text(self):
+        headers = {"X-Xeno-Bridge-Token": "test-bridge-token"}
+        data = {
+            "from": "12025550124@s.whatsapp.net", "text": "",
+            "audio": {"mime_type": "audio/ogg", "data": base64.b64encode(b"OggS audio").decode()},
+        }
+        media = {"kind": "voice", "mime_type": "audio/ogg; codecs=opus", "data": "T2dnUw=="}
+        with (
+            patch.object(xeno, "WA_BRIDGE_TOKEN", "test-bridge-token"),
+            patch.object(xeno, "generate_ai_reply", return_value="Halo, aku dengar.") as reply,
+            patch.object(xeno, "generate_whatsapp_voice", return_value=media) as voice,
+        ):
+            self.assertEqual(self.client.post("/message", json=data, headers=headers).json["media"], media)
+            self.assertEqual(reply.call_args.kwargs["audio"]["data"], data["audio"]["data"])
+            voice.assert_called_once_with("Halo, aku dengar.")
+            voice.side_effect = FileNotFoundError
+            self.assertEqual(self.client.post("/message", json=data, headers=headers).json, {
+                "reply": "Halo, aku dengar.",
+            })
+
+    def test_source_follow_up_uses_chat_topic_and_only_search_result_urls(self):
+        with (
+            patch.object(xeno, "generate_ai_reply", return_value="Penjelasan singkat. https://made-up.example"),
+            patch.object(xeno, "search_with_sources", return_value=("Hasil", ["https://example.org/sumber"])) as search,
+        ):
+            sender = {"from": xeno.WEB_SENDER_ID}
+            missing = self.client.post("/message", json={**sender, "text": "Link sumbernya mana?"}).json
+            self.assertIn("topik apa", missing["reply"])
+            search.assert_not_called()
+            self.client.post("/message", json={**sender, "text": "Kenapa langit biru?"})
+            result = self.client.post("/message", json={**sender, "text": "Ada link sumbernya?"}).json
+            search.assert_called_once_with("Kenapa langit biru?")
+            self.assertIn("https://example.org/sumber", result["reply"])
+            self.assertNotIn("https://made-up.example", result["reply"])
+
+    def test_search_sources_ignores_urls_embedded_in_page_text(self):
+        client = MagicMock()
+        client.search.return_value = {"results": [{
+            "title": "Halaman",
+            "content": "Sumber: https://not-a-result.example",
+            "url": "https://example.org/source",
+        }]}
+        with (
+            patch.dict(os.environ, {"TAVILY_API_KEY": "test-key"}),
+            patch.object(xeno, "get_tavily_client", return_value=client),
+        ):
+            _, urls = xeno.search_with_sources("topik")
+        self.assertEqual(urls, ["https://example.org/source"])
+
     def test_video_only_message_passes_native_media_to_gemini_without_storing_bytes(self):
         video_b64 = base64.b64encode(b"\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isommp42").decode()
         provider_result = MagicMock()
