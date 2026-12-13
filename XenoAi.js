@@ -10,8 +10,11 @@ const { familyNicknameAction, readFamilyNicknameConfig } = require("./family_nic
 const { readAddressedMessage } = require("./group_mentions");
 
 const MAX_WA_IMAGE_BYTES = 6 * 1024 * 1024;
-const MAX_WA_VIDEO_BYTES = 12 * 1024 * 1024;
-const WA_VIDEO_TYPES = new Set(["video/mp4", "video/webm", "video/quicktime", "video/3gpp"]);
+const MAX_WA_CLIP_BYTES = 12 * 1024 * 1024;
+const WA_CLIP_TYPES = {
+    video: new Set(["video/mp4", "video/webm", "video/quicktime", "video/3gpp"]),
+    audio: new Set(["audio/ogg", "audio/mpeg"]),
+};
 const familyNicknameConfig = readFamilyNicknameConfig(process.env);
 const bridgeToken = process.env.XENO_WA_BRIDGE_TOKEN || "";
 
@@ -120,13 +123,18 @@ function sendToPython(data) {
 }
 
 
-async function downloadVideoPayload(message, videoMessage) {
-    const mime_type = (videoMessage.mimetype || "video/mp4").split(";", 1)[0].trim().toLowerCase();
-    if (!WA_VIDEO_TYPES.has(mime_type)) {
-        return { error: "Pilih video berformat MP4, WebM, MOV, atau 3GP." };
+async function downloadClipPayload(message, media, kind) {
+    const defaultMime = kind === "audio" ? "audio/ogg" : "video/mp4";
+    let mime_type = (media.mimetype || defaultMime).split(";", 1)[0].trim().toLowerCase();
+    if (mime_type === "audio/opus") mime_type = "audio/ogg";
+    if (mime_type === "audio/mp3") mime_type = "audio/mpeg";
+    if (!WA_CLIP_TYPES[kind].has(mime_type)) {
+        return { error: kind === "audio"
+            ? "Kirim voice note WhatsApp atau audio berformat OGG atau MP3."
+            : "Pilih video berformat MP4, WebM, MOV, atau 3GP." };
     }
-    const oversized = { error: "Ukuran video terlalu besar. Maksimal 12 MB per pesan." };
-    if (Number(videoMessage.fileLength) > MAX_WA_VIDEO_BYTES) {
+    const oversized = { error: "Ukuran " + kind + " terlalu besar. Maksimal 12 MB per pesan." };
+    if (Number(media.fileLength) > MAX_WA_CLIP_BYTES) {
         return oversized;
     }
 
@@ -135,15 +143,15 @@ async function downloadVideoPayload(message, videoMessage) {
     let size = 0;
     for await (const chunk of stream) {
         size += chunk.length;
-        if (size > MAX_WA_VIDEO_BYTES) {
+        if (size > MAX_WA_CLIP_BYTES) {
             return oversized;
         }
         chunks.push(chunk);
     }
     if (!size) {
-        return { error: "File video kosong." };
+        return { error: "File " + kind + " kosong." };
     }
-    return { video: { mime_type, data: Buffer.concat(chunks, size).toString("base64") } };
+    return { clip: { mime_type, data: Buffer.concat(chunks, size).toString("base64") } };
 }
 
 
@@ -454,8 +462,9 @@ async function startXeno() {
                 unwrapMessageContent(message.message) || {};
 
             const imageMsg = content.imageMessage;
-            const videoMsg = content.videoMessage ||
+            const videoMsg = content.videoMessage || content.ptvMessage ||
                 (content.documentMessage?.mimetype?.startsWith("video/") ? content.documentMessage : null);
+            const audioMsg = content.audioMessage;
 
             const directText =
                 content.conversation ||
@@ -506,22 +515,24 @@ async function startXeno() {
             }
 
 
-            let video;
-            if (videoMsg) {
+            const clipKind = videoMsg ? "video" : "audio";
+            const clipMessage = videoMsg || audioMsg;
+            let clip;
+            if (clipMessage) {
                 let result;
                 try {
-                    result = await downloadVideoPayload(message, videoMsg);
+                    result = await downloadClipPayload(message, clipMessage, clipKind);
                 } catch (error) {
-                    console.error("Gagal mengunduh video WhatsApp:", error.message);
-                    result = { error: "Gagal mengunduh video. Coba kirim ulang." };
+                    console.error("Gagal mengunduh " + clipKind + " WhatsApp:", error.message);
+                    result = { error: "Gagal mengunduh " + clipKind + ". Coba kirim ulang." };
                 }
                 if (result.error) {
                     await sock.sendMessage(from, { text: result.error }, isGroup ? { quoted: message } : undefined);
                     continue;
                 }
-                video = result.video;
+                clip = result.clip;
             }
-            const hasMedia = images.length > 0 || Boolean(video);
+            const hasMedia = images.length > 0 || Boolean(clip);
 
             // ======================================
             // LOG PESAN
@@ -607,8 +618,8 @@ async function startXeno() {
                 if (images.length > 0) {
                     payload.images = images;
                 }
-                if (video) {
-                    payload.video = video;
+                if (clip) {
+                    payload[clipKind] = clip;
                 }
 
                 let result = await sendToPython(payload);

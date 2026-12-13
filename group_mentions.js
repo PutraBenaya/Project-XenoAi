@@ -38,7 +38,7 @@ function readAddressedMessage(chatJid, content, text, ...accounts) {
     const quote = normalizeMessageContent(replyToBot?.quotedMessage);
     const quotedText = (
         quote?.conversation || quote?.extendedTextMessage?.text ||
-        quote?.imageMessage?.caption || quote?.videoMessage?.caption ||
+        quote?.imageMessage?.caption || quote?.videoMessage?.caption || quote?.ptvMessage?.caption ||
         quote?.documentMessage?.caption || ""
     ).trim().slice(0, 4000);
 

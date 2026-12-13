@@ -691,6 +691,45 @@ class XenoTestCase(unittest.TestCase):
             self.assertEqual(unsupported.status_code, 400)
             self.assertIn("gemini", unsupported.json["reply"])
 
+    def test_voice_note_passes_normalized_audio_and_replies_to_spoken_message(self):
+        encoded = base64.b64encode(b"OggS" + b"example voice clip").decode()
+        result = MagicMock()
+        result.json.return_value = {"candidates": [{"content": {"parts": [{"text": "Halo dari VN."}]}}]}
+        with (
+            patch.dict(os.environ, {"XENO_AI_PROVIDER": "gemini", "XENO_AI_API_KEY": "test-key"}),
+            patch.object(xeno.requests, "post", return_value=result) as post,
+        ):
+            response = self.client.post("/message", json={
+                "from": xeno.WEB_SENDER_ID,
+                "audio": {"mime_type": "audio/ogg; codecs=opus", "data": encoded},
+            })
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json["reply"], "Halo dari VN.")
+            parts = post.call_args.kwargs["json"]["contents"][-1]["parts"]
+            self.assertIn("jawab isi pesannya", parts[0]["text"])
+            self.assertEqual(parts[1]["inlineData"], {"mimeType": "audio/ogg", "data": encoded})
+
+        history = json.dumps(xeno.conversation_history[xeno.OWNER_NUMBER])
+        self.assertIn("[User mengirim voice note]", history)
+        self.assertNotIn(encoded, history)
+
+    def test_voice_note_rejects_bad_inputs_and_checks_provider(self):
+        audio = {"mime_type": "audio/ogg", "data": base64.b64encode(b"OggS" + b"example voice clip").decode()}
+        data = {"from": xeno.WEB_SENDER_ID, "audio": audio}
+        self.assertEqual(self.client.post("/message", json={
+            **data, "audio": {**audio, "mime_type": "text/plain"},
+        }).status_code, 400)
+        self.assertEqual(self.client.post("/message", json={
+            **data, "audio": {**audio, "data": base64.b64encode(b"wrong header").decode()},
+        }).status_code, 400)
+        with patch.object(xeno, "MAX_AUDIO_BYTES", 4):
+            limited = self.client.post("/message", json=data)
+            self.assertIn("12 MB", limited.json["reply"])
+        with patch.dict(os.environ, {"XENO_AI_PROVIDER": "ollama"}):
+            unsupported = self.client.post("/message", json=data)
+            self.assertEqual(unsupported.status_code, 400)
+            self.assertIn("gemini", unsupported.json["reply"])
+
     def test_logs_endpoint_requires_token_on_remote(self):
         xeno.append_log("Baris log tes")
         res_remote_denied = self.client.get("/logs", environ_base={"REMOTE_ADDR": "192.168.1.50"})

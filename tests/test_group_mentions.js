@@ -91,6 +91,24 @@ test("a real tag can match the bot's phone or LID without its device suffix", ()
     }
 });
 
+test("voice and video notes in groups are addressed when they reply to the bot", () => {
+    for (const type of ["audioMessage", "ptvMessage"]) {
+        const note = proto.Message.fromObject({ [type]: {} });
+        assert.equal(readAddressedMessage(group, note, "", bot), null);
+
+        const reply = proto.Message.fromObject({
+            [type]: { contextInfo: {
+                stanzaId: "own-message",
+                participant: "99999999999@lid",
+                quotedMessage: { conversation: "Apa pertanyaanmu?" }
+            }}
+        });
+        assert.deepEqual(readAddressedMessage(group, reply, "", bot), {
+            text: "", isGroup: true, quotedId: "own-message", quotedText: "Apa pertanyaanmu?"
+        });
+    }
+});
+
 test("a bare tag or a media caption can address the bot", () => {
     const contextInfo = { mentionedJid: ["99999999999@lid"] };
     assert.deepEqual(readAddressedMessage(group, extended("@99999999999", contextInfo), "@99999999999", bot), {

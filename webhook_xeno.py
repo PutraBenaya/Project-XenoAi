@@ -53,7 +53,9 @@ MAX_HISTORY = 10
 MAX_IMAGES_PER_MESSAGE = 3
 MAX_IMAGE_BYTES = 6 * 1024 * 1024
 MAX_VIDEO_BYTES = 12 * 1024 * 1024
+MAX_AUDIO_BYTES = 12 * 1024 * 1024
 ALLOWED_VIDEO_MIMES = {"video/mp4", "video/webm", "video/quicktime", "video/3gpp"}
+ALLOWED_AUDIO_MIMES = {"audio/ogg", "audio/mpeg"}
 ALLOWED_IMAGE_MIMES = {
     "image/jpeg",
     "image/jpg",
@@ -64,7 +66,7 @@ ALLOWED_IMAGE_MIMES = {
 
 
 class VisionNotSupportedError(Exception):
-    """Raised when the configured AI backend or request cannot handle visual media."""
+    """Raised when the configured AI backend or request cannot handle audio or visual media."""
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MEMORY_FILE = os.path.join(BASE_DIR, "XenoMemory.json")
@@ -190,6 +192,7 @@ Analisa link, gambar, dan video:
 - Jika akses link terbatas (misalnya Instagram login-wall atau konten privat), sampaikan keterbatasan itu secara jujur tanpa mengarang isi.
 - Untuk gambar atau video, jelaskan apa yang benar-benar terlihat. Bahas suara hanya jika terdengar di video.
 - Saat membantu menganalisis video, ikuti pertanyaan pengguna. Jika menyebut waktu suatu kejadian, gunakan perkiraan dan nyatakan bagian yang tidak jelas.
+- Saat mendapat voice note atau video note yang berisi ucapan kepada XenoAI, jawab maksud atau pertanyaannya dalam bahasa yang diucapkan. Transkripkan hanya jika diminta. Jika suara tidak jelas, minta pengguna mengulang dengan sopan.
 
 Sesuaikan cara bicara dengan konteks dan gaya bahasa user.
 Jangan menjelaskan bahwa kamu sedang menyesuaikan gaya bicara.
@@ -1236,46 +1239,63 @@ def parse_incoming_images(data):
 
 
 def parse_incoming_video(data):
-    """Validate one short inline clip before sending it to the configured Gemini model."""
-    video = data.get("video")
-    if video is None:
-        return None, None
-    if not isinstance(video, dict):
-        return None, "Format video tidak valid."
+    return parse_incoming_clip(data, "video")
 
-    mime = video.get("mime_type", "video/mp4")
-    encoded = video.get("data")
+
+def parse_incoming_clip(data, kind):
+    """Validate audio or video before passing one inline attachment to Gemini."""
+    clip = data.get(kind)
+    if clip is None:
+        return None, None
+    if not isinstance(clip, dict):
+        return None, f"Format {kind} tidak valid."
+
+    is_audio = kind == "audio"
+    max_bytes = MAX_AUDIO_BYTES if is_audio else MAX_VIDEO_BYTES
+    allowed = ALLOWED_AUDIO_MIMES if is_audio else ALLOWED_VIDEO_MIMES
+    mime = clip.get("mime_type", "audio/ogg" if is_audio else "video/mp4")
+    encoded = clip.get("data")
     if not isinstance(mime, str) or not isinstance(encoded, str) or not encoded.strip():
-        return None, "Data video kosong atau tidak valid."
+        return None, f"Data {kind} kosong atau tidak valid."
     mime = mime.split(";", 1)[0].strip().lower()
     encoded = encoded.strip()
     if encoded.startswith("data:"):
         match = re.fullmatch(r"data:([^;]+);base64,(.+)", encoded, flags=re.DOTALL)
         if not match:
-            return None, "Format data URL video tidak valid."
+            return None, f"Format data URL {kind} tidak valid."
         mime, encoded = match[1].lower(), match[2]
+    if is_audio:
+        mime = {"audio/opus": "audio/ogg", "audio/mp3": "audio/mpeg"}.get(mime, mime)
 
-    if mime not in ALLOWED_VIDEO_MIMES:
+    if mime not in allowed:
+        if is_audio:
+            return None, "Kirim voice note WhatsApp atau audio berformat OGG atau MP3."
         return None, "Pilih video berformat MP4, WebM, MOV, atau 3GP."
 
     encoded = re.sub(r"\s+", "", encoded)
-    if len(encoded) > 4 * ((MAX_VIDEO_BYTES + 2) // 3):
-        return None, "Ukuran video melebihi batas 12 MB."
+    if len(encoded) > 4 * ((max_bytes + 2) // 3):
+        return None, f"Ukuran {kind} melebihi batas 12 MB."
     try:
         decoded = base64.b64decode(encoded, validate=True)
     except (binascii.Error, ValueError):
-        return None, "Encoding base64 video tidak valid."
-    if len(decoded) > MAX_VIDEO_BYTES:
-        return None, "Ukuran video melebihi batas 12 MB."
+        return None, f"Encoding base64 {kind} tidak valid."
+    if len(decoded) > max_bytes:
+        return None, f"Ukuran {kind} melebihi batas 12 MB."
 
-    if mime == "video/webm":
+    if mime == "audio/ogg":
+        valid_header = decoded.startswith(b"OggS")
+    elif mime == "audio/mpeg":
+        valid_header = decoded.startswith(b"ID3") or (
+            len(decoded) >= 2 and decoded[0] == 0xff and (decoded[1] & 0xe0) == 0xe0
+        )
+    elif mime == "video/webm":
         valid_header = decoded.startswith(b"\x1a\x45\xdf\xa3")
     else:
         valid_header = len(decoded) >= 12 and decoded[4:8] in {
             b"ftyp", b"moov", b"mdat", b"wide", b"free",
         }
     if not valid_header:
-        return None, "Isi file tidak cocok dengan format video yang dipilih."
+        return None, f"Isi file tidak cocok dengan format {kind} yang dipilih."
 
     return {"mime_type": mime, "data": encoded}, None
 
@@ -1400,7 +1420,7 @@ def _call_openai_compat(messages, model, images=None):
     return result["choices"][0]["message"]["content"]
 
 
-def _call_gemini(messages, model, images=None, video=None):
+def _call_gemini(messages, model, images=None, video=None, audio=None):
     api_key = get_ai_api_key()
     if not api_key:
         raise ValueError("XENO_AI_API_KEY atau GEMINI_API_KEY belum diset untuk provider gemini.")
@@ -1420,7 +1440,8 @@ def _call_gemini(messages, model, images=None, video=None):
                 "parts": [{"text": text}],
             })
 
-    attachments = [video] if video else images
+    clip = video or audio
+    attachments = [clip] if clip else images
     if attachments:
         target_turn = None
         for turn in reversed(contents):
@@ -1442,14 +1463,14 @@ def _call_gemini(messages, model, images=None, video=None):
         "contents": contents,
         "generationConfig": {
             "temperature": 0.7,
-            "maxOutputTokens": 900 if video else 450,
+            "maxOutputTokens": 900 if clip else 450,
         },
     }
     if system_parts:
         payload["systemInstruction"] = {"parts": system_parts}
 
-    if video and len(json.dumps(payload)) >= 20_000_000:
-        raise VisionNotSupportedError("Permintaan video terlalu besar. Coba clip yang lebih pendek atau mulai chat baru.")
+    if clip and len(json.dumps(payload)) >= 20_000_000:
+        raise VisionNotSupportedError("Permintaan media terlalu besar. Coba klip yang lebih pendek atau mulai chat baru.")
 
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     response = requests.post(
@@ -1467,14 +1488,15 @@ def _call_gemini(messages, model, images=None, video=None):
     return "".join(part.get("text", "") for part in parts).strip()
 
 
-def generate_ai_reply(messages, images=None, video=None):
+def generate_ai_reply(messages, images=None, video=None, audio=None):
     provider = get_ai_provider()
     model = get_active_model_name(provider)
 
-    if video:
+    if video or audio:
         if provider != "gemini":
-            raise VisionNotSupportedError("Analisis video tersedia saat XENO_AI_PROVIDER=gemini.")
-        return _call_gemini(messages, model, video=video)
+            kind = "video" if video else "audio"
+            raise VisionNotSupportedError(f"Analisis {kind} tersedia saat XENO_AI_PROVIDER=gemini.")
+        return _call_gemini(messages, model, video=video, audio=audio)
     if provider == "ollama":
         return _call_ollama(messages, model, images=images)
     if provider == "openai_compat":
@@ -1490,7 +1512,7 @@ def generate_ai_reply(messages, images=None, video=None):
 
 @app.errorhandler(413)
 def payload_too_large(_error):
-    return jsonify({"reply": "Lampiran terlalu besar. Batas satu video adalah 12 MB."}), 413
+    return jsonify({"reply": "Lampiran terlalu besar. Batas satu audio atau video adalah 12 MB."}), 413
 
 
 @app.post("/message")
@@ -1524,8 +1546,11 @@ def message():
     video, video_error = parse_incoming_video(data)
     if video_error:
         return jsonify({"reply": video_error}), 400
-    if video and images:
-        return jsonify({"reply": "Kirim video terpisah dari gambar, ya."}), 400
+    audio, audio_error = parse_incoming_clip(data, "audio")
+    if audio_error:
+        return jsonify({"reply": audio_error}), 400
+    if (video and (audio or images)) or (audio and images):
+        return jsonify({"reply": "Kirim audio atau video terpisah dari lampiran lain, ya."}), 400
 
     bridge_token = request.headers.get("X-Xeno-Bridge-Token", "")
     verified_bridge = (
@@ -1580,6 +1605,8 @@ def message():
         print("Jumlah gambar:", len(images))
     if video:
         print("Lampiran video:", video["mime_type"])
+    if audio:
+        print("Lampiran audio:", audio["mime_type"])
 
     # --------------------------------------
     # CEK OWNER
@@ -1595,13 +1622,20 @@ def message():
     # CEK PESAN KOSONG
     # --------------------------------------
 
-    if not text.strip() and not images and not video:
+    if not text.strip() and not (images or video or audio):
         return jsonify({
             "reply": "Eh, pesannya kosong."
         })
 
     session_key = group_session or from_number
-    effective_text = text.strip() or ("Tolong analisis video ini." if video else "Tolong analisa gambar ini.")
+    effective_text = text.strip()
+    if not effective_text:
+        if audio:
+            effective_text = "Dengarkan voice note ini dan jawab isi pesannya dalam bahasa yang diucapkan."
+        elif video:
+            effective_text = "Tolong analisis video ini. Kalau pengirim berbicara padamu, tanggapi isi pesannya."
+        else:
+            effective_text = "Tolong analisa gambar ini."
 
     if text.strip():
         # Aksi perangkat diproses secara deterministik, sebelum AI menjawab.
@@ -1717,7 +1751,9 @@ Jangan mengarang informasi.
     # --------------------------------------
 
     history_text = effective_text
-    if video:
+    if audio:
+        history_text = f"[User mengirim voice note] {effective_text}"
+    elif video:
         history_text = f"[User mengirim video] {effective_text}"
     elif images:
         history_text = f"[User mengirim {len(images)} gambar] {effective_text}"
@@ -1899,8 +1935,8 @@ ATURAN PENGGUNAAN HASIL:
         print(f"\nMenghubungi AI ({active_provider}: {get_active_model_name(active_provider)})...")
 
         reply = (
-            generate_ai_reply(messages, video=video)
-            if video else generate_ai_reply(messages, images=images)
+            generate_ai_reply(messages, video=video, audio=audio)
+            if video or audio else generate_ai_reply(messages, images=images)
         )
 
         reply = remove_emoji(reply)

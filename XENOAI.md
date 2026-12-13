@@ -1,4 +1,4 @@
-# XenoAI V1.9.2
+# XenoAI V1.9.2.1
 
 XenoAI memakai Flask untuk backend dan menyediakan antarmuka WhatsApp serta Web PWA. Mode PC mendukung Ollama. Server VM dan Termux dapat memakai provider AI cloud. Data memory disimpan di `XenoMemory.json` pada mesin yang menjalankan backend.
 
@@ -40,6 +40,12 @@ Sapaan dan riwayat grup ditangani per anggota. XenoAI dapat menyesuaikan kata ga
 Kirim satu klip MP4, WebM, MOV, atau 3GP hingga 12 MB. Di WhatsApp, tambahkan pertanyaan di caption jika ada. Jika di grup, gunakan tag @XenoAI atau reply ke pesannya seperti biasa. Di Web PWA, buka **Media** untuk memilih klip dan tekan **Kirim**.
 
 Analisis memakai Gemini (`XENO_AI_PROVIDER=gemini`) untuk membaca visual dan audio yang tersedia. Kamu bisa meminta ringkasan, bertanya tentang adegan tertentu, atau meminta perkiraan waktu suatu kejadian. Jika video terlalu panjang atau besar, potong ke bagian yang ingin ditanyakan.
+
+## Voice note dan video note di WhatsApp
+
+Rekam voice note atau video note bulat dan kirim lewat WhatsApp. XenoAI menjawab dengan teks dan mengikuti bahasa yang diucapkan. Untuk grup, kirim note dengan Reply pada pesan XenoAI, atau sertakan tag langsung jika pesan mendukung caption.
+
+Batasnya satu note hingga 12 MB. Voice note OGG/Opus diproses langsung oleh Gemini, begitu pula audio dan visual dari video note. Audio asli atau base64-nya tidak masuk riwayat percakapan.
 
 ## Panggilan keluarga di WhatsApp
 

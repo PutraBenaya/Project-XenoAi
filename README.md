@@ -4,7 +4,7 @@
 
 **Asisten AI pribadi untuk WhatsApp dan Web PWA. XenoAI berjalan di server VM Ubuntu, PC Windows dengan Ollama, atau Android lewat Termux.**
 
-[![Version](https://img.shields.io/badge/Version-v1.9.2-blue?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2)
+[![Version](https://img.shields.io/badge/Version-v1.9.2.1-blue?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.1)
 [![Next](https://img.shields.io/badge/Target-v2.0-purple?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases)
 [![WhatsApp](https://img.shields.io/badge/WhatsApp-Baileys-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)](https://github.com/WhiskeySockets/Baileys)
 [![Backend](https://img.shields.io/badge/Backend-Python%20Flask-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://flask.palletsprojects.com/)
@@ -20,7 +20,7 @@
 
 **V1.9** menambahkan deployment di server XenoAI pada VM Ubuntu 24.04 LTS. Backend Flask dan bridge WhatsApp berjalan sebagai layanan `systemd` dan dimulai saat VM menyala. Mode PC dengan Ollama dan mode Android dengan Termux tetap tersedia.
 
-## Arsitektur Sistem (V1.9.2)
+## Arsitektur Sistem (V1.9.2.1)
 
 ```mermaid
 flowchart LR
@@ -46,7 +46,7 @@ flowchart LR
 
 ---
 
-## Fitur Utama (V1.9.2)
+## Fitur Utama (V1.9.2.1)
 
 | Komponen | Deskripsi |
 | :--- | :--- |
@@ -54,6 +54,7 @@ flowchart LR
 | **Analisa Link** | Otomatis menganalisa link YouTube (oEmbed/metadata/transkrip), TikTok (redirect + oEmbed), Instagram (metadata publik), dan artikel web dengan SSRF guard. |
 | **Analisa Gambar** | Kirim atau paste foto lewat Web UI dan WhatsApp (`imageMessage`) dengan validasi MIME/ukuran (maks. 3 gambar, 6 MB/gambar). |
 | **Analisis Video** | Lampirkan satu klip MP4, WebM, MOV, atau 3GP hingga 12 MB melalui WhatsApp atau Web PWA. Gemini menganalisis visual dan audio (jika tersedia). |
+| **Voice Note dan Video Note** | XenoAI memahami voice note OGG/Opus dan video note bulat WhatsApp, lalu membalas dengan teks sesuai isi pesan. Maksimal 12 MB. |
 | **Percakapan Multibahasa** | Balasan mengikuti bahasa percakapan sesuai kemampuan model, termasuk bahasa Jepang. Bahasa mikrofon Web PWA dapat dipilih berdasarkan dukungan browser. |
 | **Mention di Grup WhatsApp** | Panggil XenoAI dengan tag @ atau reply langsung ke pesannya di grup yang diizinkan. XenoAI memakai kutipan sebagai konteks untuk balasan. |
 | **Reply berantai dan gaya per anggota** | XenoAI membalas di thread WhatsApp, memakai kutipan yang dipilih sebagai konteks, dan mengikuti sapaan serta gaya anggota yang sedang mengobrol. Jika data terkini diminta dalam reply, XenoAI dapat mengulang pencarian Tavily untuk topiknya. |
@@ -185,7 +186,8 @@ python -m unittest discover -s tests -v
 | **v1.9.1.5.1** | Released | Perbaikan tag grup. Reply perlu tag langsung ke XenoAI di teks atau caption pesan baru. | [`v1.9.1.5.1`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.5.1) |
 | **v1.9.1.5.2** | Released | Reply langsung ke pesan XenoAI di grup berfungsi tanpa tag dan membawa konteks kutipan. | [`v1.9.1.5.2`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.5.2) |
 | **v1.9.1.5.3** | Released | Reply berantai dengan pencarian terbaru, sapaan per anggota grup, dan gaya respons dinamis. | [`v1.9.1.5.3`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.5.3) |
-| **v1.9.2** | Latest | Analisis video multimodal Gemini lewat WhatsApp dan Web PWA. | [`v1.9.2`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2) |
+| **v1.9.2** | Released | Analisis video multimodal Gemini lewat WhatsApp dan Web PWA. | [`v1.9.2`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2) |
+| **v1.9.2.1** | Latest | Balasan teks untuk voice note dan video note WhatsApp menggunakan Gemini. | [`v1.9.2.1`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.1) |
 | **v2.0.0** | Next | Analisa video, penyempurnaan schema memory, parser bahasa lebih fleksibel, HTTPS tepercaya untuk HP, dan perluasan integrasi perangkat. | — |
 
 ### Roadmap Menuju V2.0
