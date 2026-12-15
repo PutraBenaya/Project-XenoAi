@@ -705,6 +705,20 @@ class XenoTestCase(unittest.TestCase):
             voice.assert_called_once_with(result["reply"])
             reply.assert_not_called()
 
+    def test_direct_link_requests_reuse_the_topic_without_calling_the_chat_model(self):
+        with (
+            patch.object(xeno, "WA_BRIDGE_TOKEN", "test-bridge-token"),
+            patch.object(xeno, "generate_ai_reply") as reply,
+            patch.object(xeno, "search_with_sources", return_value=("Hasil", ["https://example.org/relativitas"])) as search,
+        ):
+            sender = {"from": "12025550124@s.whatsapp.net"}
+            headers = {"X-Xeno-Bridge-Token": "test-bridge-token"}
+            for text in ("kirim gua link soal pembahasan teori relativitas", "link", "linknya"):
+                result = self.client.post("/message", headers=headers, json={**sender, "text": text}).json
+                self.assertEqual(result["reply"], "Sumber:\n- https://example.org/relativitas")
+            self.assertEqual([call.args for call in search.call_args_list], [("pembahasan teori relativitas",)] * 3)
+            reply.assert_not_called()
+
     def test_source_request_accepts_link_nya_in_an_article_search(self):
         with (
             patch.object(xeno, "generate_ai_reply", return_value="Ini artikelnya."),

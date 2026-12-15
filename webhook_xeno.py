@@ -1001,8 +1001,17 @@ SOURCE_REQUEST = re.compile(
     r"^\s*(?:sumber|sources?|referensi)[\s?!.,]*$|"
     r"\b(?:link\s+(?:sumber(?:nya)?|sources?)|sumbernya|referensinya|"
     r"(?:kirim(?:in|kan)?|kasih|minta|cari(?:kan)?|sertakan|cantumkan|beri(?:kan)?)\s+"
-    r"(?:aku\s+|gue\s+)?(?:sumber|referensi|(?:link|tautan)(?:\s*nya|\s+sumber)?|sources?)|"
+    r"(?:(?:aku|saya|gue|gua|gw)\s+)?(?:sumber|referensi|(?:link|tautan)(?:\s*nya|\s+sumber)?|sources?)|"
     r"(?:cite|with|send|provide|include|show)\s+(?:me\s+|the\s+)?(?:your\s+)?(?:sources?|citations?))\b",
+    re.IGNORECASE,
+)
+LINK_REQUEST = re.compile(
+    r"^(?:xeno(?:ai)?[\s,.:]+)?(?:(?:coba|tolong|bisa)\s+)?"
+    r"(?:"
+    r"(?:(?:kirim(?:in|kan)?|kasih|minta|cari(?:kan)?|beri(?:kan)?)\s+"
+    r"(?:(?:aku|saya|gue|gua|gw)\s+)?(?:link|tautan)(?:\s*nya)?\b)"
+    r"|(?:(?:link|tautan)(?:\s*nya)?(?:\s+(?:mana|dong|ya|deh|sumber(?:nya)?))*[?!.,\s]*$)"
+    r")",
     re.IGNORECASE,
 )
 SOURCE_FILLERS = re.compile(
@@ -1033,16 +1042,30 @@ VOICE_SAMPLE_REQUEST = re.compile(
 REPLY_URL = re.compile(r"(?:https?://|www\.)[^\s<>()\[\]]+", re.IGNORECASE)
 
 
-def source_query_for_message(text, previous_query, quoted_text, history):
-    current = SOURCE_REQUEST.sub(" ", text).strip(" ,.:;?!-")
+def source_topic(text):
+    current = LINK_REQUEST.sub(" ", text, count=1)
+    current = SOURCE_REQUEST.sub(" ", current).strip(" ,.:;?!-")
+    current = re.sub(r"^(?:soal|tentang|untuk)\s+", "", current, flags=re.IGNORECASE)
     current = re.sub(r"[\s,]+(?:dong|ya|deh)$", "", current, flags=re.IGNORECASE).rstrip(" ,")
     if re.search(r"\w", SOURCE_FILLERS.sub(" ", current)):
         return current[:500]
+    return ""
+
+
+def source_query_for_message(text, previous_query, quoted_text, history):
+    current = source_topic(text)
+    if current:
+        return current
     if previous_query or quoted_text:
         return previous_query or quoted_text[:500]
     for turn in reversed(history[:-1]):
-        if turn["role"] == "user" and not SOURCE_REQUEST.search(turn["content"]):
-            return turn["content"][:500]
+        if turn["role"] == "user":
+            content = turn["content"]
+            topic = source_topic(content)
+            if topic:
+                if LINK_REQUEST.match(content) or SOURCE_REQUEST.search(content):
+                    return topic
+                return content.strip()[:500]
     return ""
 
 
@@ -1761,7 +1784,8 @@ def message():
     if verified_whatsapp and not (images or video or audio) and IMAGE_REQUEST.match(text):
         return jsonify({"reply": "Fitur buat gambar sedang ditunda."})
 
-    wants_sources = bool(SOURCE_REQUEST.search(text))
+    links_only = bool(LINK_REQUEST.match(effective_text))
+    wants_sources = links_only or bool(SOURCE_REQUEST.search(text))
     wants_voice = verified_whatsapp and (audio is not None or VOICE_REQUEST.search(text))
 
     if text.strip():
@@ -2072,12 +2096,13 @@ ATURAN PENGGUNAAN HASIL:
     # ======================================
 
     try:
-        active_provider = get_ai_provider()
-        print(f"\nMenghubungi AI ({active_provider}: {get_active_model_name(active_provider)})...")
-
-        if wants_voice and not (images or video or audio) and VOICE_SAMPLE_REQUEST.fullmatch(effective_text):
+        if links_only:
+            reply = ""
+        elif wants_voice and not (images or video or audio) and VOICE_SAMPLE_REQUEST.fullmatch(effective_text):
             reply = "Halo, ini voice note dari XenoAI. Ada yang bisa kubantu?"
         else:
+            active_provider = get_ai_provider()
+            print(f"\nMenghubungi AI ({active_provider}: {get_active_model_name(active_provider)})...")
             if wants_voice and not wants_sources:
                 messages.insert(0, {
                     "role": "system",
@@ -2092,9 +2117,10 @@ ATURAN PENGGUNAAN HASIL:
         if wants_sources:
             reply = REPLY_URL.sub("", reply).strip()
             if sources:
-                reply += "\n\nSumber:\n" + "\n".join(f"- {url}" for url in sources)
+                source_reply = "Sumber:\n" + "\n".join(f"- {url}" for url in sources)
             else:
-                reply += "\n\nAku belum menemukan tautan sumber yang bisa kubagikan."
+                source_reply = "Aku belum menemukan tautan sumber yang bisa kubagikan."
+            reply = f"{reply}\n\n{source_reply}" if reply else source_reply
 
         # ----------------------------------
         # SIMPAN BALASAN XENO

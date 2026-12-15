@@ -53,6 +53,8 @@ Sejak V1.9.2.3, XenoAI bisa menjawab voice note dengan voice note. Kamu juga bis
 
 Tulis “Jelaskan kenapa langit biru dan sertakan sumber” atau lanjutkan obrolan dengan “Link sumbernya mana?” di WhatsApp atau Web PWA. XenoAI memakai Tavily dan mencantumkan URL dari hasil pencarian. Jika topik belum jelas, XenoAI meminta topiknya. Tautan dikirim lewat teks agar bisa dibuka.
 
+Untuk langsung menerima daftar URL, tulis “kirim gua link soal pembahasan teori relativitas”. Pesan lanjutan “link” atau “linknya” memakai topik percakapan terakhir yang tersedia.
+
 Pembuatan gambar dari deskripsi ditunda di V1.9.2.4.
 
 ## Panggilan keluarga di WhatsApp
