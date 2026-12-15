@@ -4,15 +4,21 @@ XenoAI memakai Flask untuk backend dan menyediakan antarmuka WhatsApp serta Web 
 
 ## Perintah PC yang tersedia
 
-Kirim salah satu perintah ini dari chat web yang dibuka di PC:
+Fitur ini tersedia sejak [V1.8.0](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.8.0). **Aplikasi terbuka di komputer Windows yang menjalankan backend XenoAI.** Kalau kamu mengirim perintah dari HP ke Web PWA yang tersambung ke backend di laptop Windows, aplikasi terbuka di laptop itu.
 
-- `Xeno, buka Notepad`
-- `Xeno, buka Kalkulator`
-- `Xeno, buka Paint`
-- `Xeno, buka File Explorer`
-- `Xeno, buka VS Code`
+Kalau backend berjalan di VM Ubuntu, perintah akan memberi tahu bahwa fitur ini hanya tersedia di Windows. Ini juga berlaku saat VirtualBox berjalan di laptop Windows karena backend berada di dalam VM.
 
-Hanya aplikasi di daftar tersebut yang bisa dibuka. Teks dari model tidak dieksekusi sebagai perintah terminal.
+Kirim perintah dari Web PWA yang diizinkan atau dari chat WhatsApp pribadi dengan akun Owner yang terverifikasi. Ketik satu perintah untuk satu aplikasi.
+
+| Perintah | Aplikasi yang dibuka di Windows |
+| :--- | :--- |
+| `Xeno, buka Notepad` | Notepad bawaan Windows (`notepad.exe`) |
+| `Xeno, buka Kalkulator` | Windows Calculator (`calc.exe`) |
+| `Xeno, buka Paint` | Microsoft Paint (`mspaint.exe`) |
+| `Xeno, buka File Explorer` | File Explorer (`explorer.exe`) |
+| `Xeno, buka VS Code` | Visual Studio Code. VS Code harus terpasang dan perintah `code` tersedia di PATH backend Windows. |
+
+Backend hanya membuka lima aplikasi yang tercantum di tabel.
 
 ## Menjalankan di server VM Ubuntu
 

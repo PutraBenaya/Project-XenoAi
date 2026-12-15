@@ -73,7 +73,7 @@ flowchart LR
 - **Topik guest (WhatsApp owner)**: `Xeno, 081200000042 sedang bahas apa?`, `Xeno, Guest 1 lagi bahas apa?`, atau `Xeno, apa topik guest lain?`.
 - **Analisa Link & Gambar**: cukup kirim URL (`https://...`) atau lampirkan foto bersama pertanyaan/caption
 - **Web Search**: `cari <topik>`, `search <topik>`, atau `web <topik>`
-- **Aplikasi PC (Windows, Owner)**: `Xeno, buka Notepad / Kalkulator / Paint / File Explorer / VS Code`
+- **Buka aplikasi PC (Owner, sejak V1.8.0)**. Jalankan `Xeno, buka Notepad` atau pilih Kalkulator, Paint, File Explorer, atau VS Code. Aplikasi terbuka di komputer Windows yang menjalankan backend XenoAI. Jika backend berjalan di VM Ubuntu, perintah akan memberi tahu bahwa fitur ini hanya tersedia di Windows. [Daftar perintah dan contoh penggunaan](XENOAI.md#perintah-pc-yang-tersedia)
 
 ---
 
