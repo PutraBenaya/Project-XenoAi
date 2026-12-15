@@ -1,4 +1,4 @@
-# XenoAI V1.9.2.4
+# XenoAI V1.9.2.5
 
 XenoAI memakai Flask untuk backend dan menyediakan antarmuka WhatsApp serta Web PWA. Mode PC mendukung Ollama. Server VM dan Termux dapat memakai provider AI cloud. Data memory disimpan di `XenoMemory.json` pada mesin yang menjalankan backend.
 
@@ -55,7 +55,13 @@ Tulis “Jelaskan kenapa langit biru dan sertakan sumber” atau lanjutkan obrol
 
 Untuk langsung menerima daftar URL, tulis “kirim gua link soal pembahasan teori relativitas”. Pesan lanjutan “link” atau “linknya” memakai topik percakapan terakhir yang tersedia.
 
-Pembuatan gambar dari deskripsi ditunda di V1.9.2.4.
+Pembuatan gambar dari deskripsi masih ditunda.
+
+## Telepon XenoAI di WhatsApp
+
+Dari chat pribadi, tekan ikon telepon suara. Tunggu XenoAI menyapa, bicara, lalu beri jeda supaya XenoAI bisa menjawab. Percakapan berjalan bergantian. Saat satu panggilan aktif, tunggu hingga panggilan itu selesai. Panggilan berakhir setelah lima menit atau 20 giliran.
+
+Jalankan bridge dengan Node.js 24, dependensi dari `npm ci`, dan FFmpeg di PATH. Panggilan memerlukan `XENO_WA_BRIDGE_TOKEN` yang sama pada backend dan bridge, serta provider Gemini pada backend untuk memahami audio dan membuat jawaban bersuara. Endpoint `/call-audio` hanya menerima permintaan lokal dari bridge terautentikasi. Potongan suara diproses di memori dan dikirim ke Gemini untuk dijawab.
 
 ## Panggilan keluarga di WhatsApp
 

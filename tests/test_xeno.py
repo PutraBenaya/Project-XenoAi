@@ -705,6 +705,30 @@ class XenoTestCase(unittest.TestCase):
             voice.assert_called_once_with(result["reply"])
             reply.assert_not_called()
 
+    def test_call_audio_is_private_and_uses_wav_for_the_spoken_turn(self):
+        pcm = base64.b64encode(b"\x10\x00" * 480).decode("ascii")
+        data = {"pcm": pcm, "history": ["Tadi kita bahas relativitas."]}
+        with (
+            patch.object(xeno, "WA_BRIDGE_TOKEN", "test-bridge-token"),
+            patch.object(xeno, "get_ai_provider", return_value="gemini"),
+            patch.object(xeno, "_call_gemini", return_value="Oke, kita lanjut.") as model,
+            patch.object(xeno, "synthesize_whatsapp_speech", return_value=b"RIFFspoken") as synthesize,
+        ):
+            self.assertEqual(self.client.post("/call-audio", json=data).status_code, 401)
+            headers = {"X-Xeno-Bridge-Token": "test-bridge-token"}
+            invalid = self.client.post("/call-audio", json={"pcm": "not-base64!"}, headers=headers)
+            self.assertEqual(invalid.status_code, 400)
+            model.assert_not_called()
+            result = self.client.post("/call-audio", json=data, headers=headers)
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result.json["reply"], "Oke, kita lanjut.")
+            self.assertEqual(base64.b64decode(result.json["audio"]), b"RIFFspoken")
+            sent = model.call_args.kwargs["audio"]
+            self.assertEqual(sent["mime_type"], "audio/wav")
+            self.assertEqual(base64.b64decode(sent["data"])[44:], base64.b64decode(pcm))
+            synthesize.assert_called_once_with("Oke, kita lanjut.", timeout=16)
+            self.assertFalse(xeno.conversation_history)
+
     def test_direct_link_requests_reuse_the_topic_without_calling_the_chat_model(self):
         with (
             patch.object(xeno, "WA_BRIDGE_TOKEN", "test-bridge-token"),

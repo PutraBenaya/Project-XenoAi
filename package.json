@@ -11,7 +11,9 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "@whiskeysockets/baileys": "^7.0.0-rc14",
+    "baileys": "7.2.2",
+    "baileys-voip": "0.1.2",
+    "node-datachannel": "0.33.7",
     "qrcode-terminal": "^0.12.0"
   }
 }

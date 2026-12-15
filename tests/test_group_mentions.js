@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { proto } = require("@whiskeysockets/baileys");
+const { proto } = require("baileys");
 const { readAddressedMessage } = require("../group_mentions");
 
 const group = "10000123456@g.us";

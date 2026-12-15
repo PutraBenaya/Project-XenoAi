@@ -4,10 +4,11 @@ const {
     DisconnectReason,
     downloadMediaMessage,
     fetchLatestBaileysVersion
-} = require("@whiskeysockets/baileys");
+} = require("baileys");
 
 const { familyNicknameAction, readFamilyNicknameConfig } = require("./family_nickname");
 const { readAddressedMessage } = require("./group_mentions");
+const { setupVoiceCalls } = require("./whatsapp_calls");
 
 const MAX_WA_IMAGE_BYTES = 6 * 1024 * 1024;
 const MAX_WA_CLIP_BYTES = 12 * 1024 * 1024;
@@ -61,7 +62,7 @@ const EXCLUDED_CHATS = [
 // KIRIM DATA KE PYTHON
 // ==========================================
 
-function sendToPython(data) {
+function sendToPython(data, { path = "/message", signal } = {}) {
 
     return new Promise((resolve, reject) => {
 
@@ -71,7 +72,8 @@ function sendToPython(data) {
 
             hostname: "127.0.0.1",
             port: 5000,
-            path: "/message",
+            path,
+            signal,
             method: "POST",
 
             headers: {
@@ -248,6 +250,9 @@ async function startXeno() {
         version
     });
     const quotedSearches = new Map();
+    const calls = bridgeToken ? setupVoiceCalls(sock, (data, signal) =>
+        sendToPython(data, { path: "/call-audio", signal }), EXCLUDED_CHATS
+    ) : null;
 
 
     // ==========================================
@@ -324,6 +329,7 @@ async function startXeno() {
             // ==================================
 
             if (connection === "close") {
+                void calls?.destroy().catch(error => console.warn("Penutupan panggilan gagal:", error.name));
 
                 const statusCode =
                     lastDisconnect?.error?.output?.statusCode;

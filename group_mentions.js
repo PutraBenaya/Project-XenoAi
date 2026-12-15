@@ -1,4 +1,4 @@
-const { isJidGroup, jidNormalizedUser, normalizeMessageContent } = require("@whiskeysockets/baileys");
+const { isJidGroup, jidNormalizedUser, normalizeMessageContent } = require("baileys");
 
 function readAddressedMessage(chatJid, content, text, ...accounts) {
     if (!isJidGroup(chatJid)) {

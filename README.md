@@ -4,7 +4,7 @@
 
 **Asisten AI pribadi untuk WhatsApp dan Web PWA. XenoAI berjalan di server VM Ubuntu, PC Windows dengan Ollama, atau Android lewat Termux.**
 
-[![Version](https://img.shields.io/badge/Version-v1.9.2.4-blue?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.4)
+[![Version](https://img.shields.io/badge/Version-v1.9.2.5-blue?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.5-voice)
 [![Next](https://img.shields.io/badge/Target-v2.0-purple?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases)
 [![WhatsApp](https://img.shields.io/badge/WhatsApp-Baileys-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)](https://github.com/WhiskeySockets/Baileys)
 [![Backend](https://img.shields.io/badge/Backend-Python%20Flask-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://flask.palletsprojects.com/)
@@ -38,7 +38,7 @@ flowchart LR
     FL -->|"{ reply }"| WEB
 ```
 
-- **WhatsApp Bridge ([`XenoAi.js`](XenoAi.js))**: Konektor `@whiskeysockets/baileys` (`fetchLatestBaileysVersion`), filter pesan lama, daftar chat ter-exclude, dan pengunduhan gambar masuk (`imageMessage`).
+- **WhatsApp Bridge ([`XenoAi.js`](XenoAi.js))**: Bridge `baileys` untuk pesan dan lampiran. Panggilan suara ditangani oleh [`whatsapp_calls.js`](whatsapp_calls.js) lewat `baileys-voip`.
 - **Link Analyzer ([`link_analyzer.py`](link_analyzer.py))**: Mengekstrak & menganalisa tautan YouTube, TikTok, Instagram, serta web umum lengkap dengan proteksi SSRF.
 - **Web PWA ([`static/`](static/))**: Antarmuka chat gelap (*dark UI*), tombol **Media**, paste screenshot, dan kompresi gambar, *push-to-talk*, live log drawer (`GET /logs`), dan fallback `speechSynthesis`.
 - **Backend Core ([`webhook_xeno.py`](webhook_xeno.py))**: Mengatur validasi token (`guard_remote`), perintah aplikasi PC Windows (`PC_APPS`), memory persisten thread-safe (`XenoMemory.json`), deteksi bahasa/konteks/mood, privasi owner seimbang, analisa gambar dan video multimodal, pencarian web Tavily, serta routing multi-provider AI.
@@ -46,7 +46,7 @@ flowchart LR
 
 ---
 
-## Fitur Utama (V1.9.2.4)
+## Fitur Utama (V1.9.2.5)
 
 | Komponen | Deskripsi |
 | :--- | :--- |
@@ -56,6 +56,7 @@ flowchart LR
 | **Analisis Video** | Lampirkan satu klip MP4, WebM, MOV, atau 3GP hingga 12 MB melalui WhatsApp atau Web PWA. Gemini menganalisis visual dan audio (jika tersedia). |
 | **Voice Note dan Video Note** | XenoAI memahami voice note OGG/Opus dan video note bulat WhatsApp hingga 12 MB. XenoAI bisa membalas VN dengan VN dan beralih ke teks jika pembuatan suara gagal. |
 | **Tautan Sumber** | Minta tautan sumber di WhatsApp atau Web PWA. XenoAI mencari topiknya dengan Tavily dan mencantumkan URL dari hasil pencarian. |
+| **Panggilan Suara WhatsApp** | Telepon XenoAI dari chat pribadi. XenoAI menyapa, mendengarkan ucapan, lalu menjawab dengan suara selama panggilan. |
 | **Percakapan Multibahasa** | Balasan mengikuti bahasa percakapan sesuai kemampuan model, termasuk bahasa Jepang. Bahasa mikrofon Web PWA dapat dipilih berdasarkan dukungan browser. |
 | **Mention di Grup WhatsApp** | Panggil XenoAI dengan tag @ atau reply langsung ke pesannya di grup yang diizinkan. XenoAI memakai kutipan sebagai konteks untuk balasan. |
 | **Reply berantai dan gaya per anggota** | XenoAI membalas di thread WhatsApp, memakai kutipan yang dipilih sebagai konteks, dan mengikuti sapaan serta gaya anggota yang sedang mengobrol. Jika data terkini diminta dalam reply, XenoAI dapat mengulang pencarian Tavily untuk topiknya. |
@@ -190,8 +191,8 @@ python -m unittest discover -s tests -v
 | **v1.9.2** | Released | Analisis video multimodal Gemini lewat WhatsApp dan Web PWA. | [`v1.9.2`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2) |
 | **v1.9.2.1** | Released | Balasan teks untuk voice note dan video note WhatsApp menggunakan Gemini. | [`v1.9.2.1`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.1) |
 | **v1.9.2.3** | Included | Mengirim balasan berupa voice note (VN) di WhatsApp. | [`v1.9.2.4`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.4) |
-| **v1.9.2.4** | Latest | Balasan voice note dan tautan sumber. Pembuatan gambar ditunda. | [`v1.9.2.4`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.4) |
-| **v1.9.2.5** | Rilis sebelumnya | Memperkenalkan tautan sumber dan percobaan pembuatan gambar. | [`v1.9.2.5`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.5) |
+| **v1.9.2.4** | Released | Balasan voice note dan tautan sumber. Pembuatan gambar ditunda. | [`v1.9.2.4`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.4) |
+| **v1.9.2.5** | Latest | Panggilan suara pribadi melalui WhatsApp. | [Rilis panggilan suara](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.5-voice) |
 | **v2.0.0** | Next | Analisa video, penyempurnaan schema memory, parser bahasa lebih fleksibel, HTTPS tepercaya untuk HP, dan perluasan integrasi perangkat. | — |
 
 ### Roadmap Menuju V2.0
