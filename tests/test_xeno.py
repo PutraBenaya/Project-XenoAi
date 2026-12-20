@@ -28,6 +28,14 @@ class XenoTestCase(unittest.TestCase):
 
         self.client = xeno.app.test_client()
 
+    def test_public_and_legacy_names(self):
+        for name in ("XenoverseAI", "Xenoverse AI", "XenoAi", "Xeno"):
+            with self.subTest(name=name):
+                self.assertEqual(xeno.MEMORY_ADDRESS.sub("", f"Halo {name}, inget nama aku Hana"), "inget nama aku Hana")
+                self.assertRegex(f"{name}, kirim vn", xeno.VOICE_SAMPLE_REQUEST)
+                self.assertRegex(f"{name}, kirim link fisika", xeno.LINK_REQUEST)
+        self.assertIsNone(xeno.MEMORY_ADDRESS.match("XenoverseAileen, inget nama aku Hana"))
+
     def tearDown(self):
         xeno.MEMORY_FILE = self.orig_memory_file
         xeno.WEB_TOKEN = self.orig_web_token

@@ -22,6 +22,6 @@ if command -v termux-wake-lock >/dev/null 2>&1; then
   trap 'termux-wake-unlock >/dev/null 2>&1 || true' EXIT
 fi
 
-echo "Menjalankan XenoAI (provider: $XENO_AI_PROVIDER, port: $XENO_PORT)..."
+echo "Menjalankan XenoverseAI (provider: $XENO_AI_PROVIDER, port: $XENO_PORT)..."
 echo "Buka http://127.0.0.1:$XENO_PORT di browser HP."
 python webhook_xeno.py

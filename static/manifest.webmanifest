@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "XenoAI — Personal Assistant",
-  "short_name": "XenoAI",
-  "description": "Asisten AI pribadi XenoAI",
+  "name": "XenoverseAI — Personal Assistant",
+  "short_name": "XenoverseAI",
+  "description": "Asisten AI pribadi XenoverseAI",
   "lang": "id-ID",
   "start_url": "/",
   "scope": "/",

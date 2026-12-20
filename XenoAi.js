@@ -514,7 +514,7 @@ async function startXeno() {
                         imgErr.message
                     );
                     await sock.sendMessage(from, {
-                        text: "Maaf, Xeno gagal mengunduh gambar tersebut."
+                        text: "Maaf, XenoverseAI gagal mengunduh gambar tersebut."
                     });
                     continue;
                 }

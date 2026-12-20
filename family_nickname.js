@@ -22,8 +22,8 @@ function readFamilyNicknameConfig(env) {
     const phones = new Set(
         (env.XENO_FAMILY_NICKNAME_NUMBERS || "").split(",").map(normalizePhone).filter(Boolean)
     );
-    const correction = env.XENO_FAMILY_NICKNAME_CORRECTION?.trim() ||
-        "Aku XenoAI. Kamu boleh panggil aku Xeno, ya.";
+    const correction = env.XENO_FAMILY_NICKNAME_CORRECTION?.trim().replace(/\bxeno(?:ai)?\b/gi, "XenoverseAI") ||
+        "Aku XenoverseAI.";
     return { phones, correction };
 }
 
@@ -61,7 +61,7 @@ async function familyNicknameAction(text, key, config, lidMapping) {
         : text.slice(0, trailing.index).trim();
     return {
         text: remainder,
-        greeting: "Boleh kok panggil aku " + displayAlias + ". Aku XenoAI. Ada yang bisa kubantu?"
+        greeting: "Boleh kok panggil aku " + displayAlias + ". Aku XenoverseAI. Ada yang bisa kubantu?"
     };
 }
 

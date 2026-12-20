@@ -1,10 +1,10 @@
-# XenoAI V1.9.2.5
+# XenoverseAI V1.9.2.5
 
-XenoAI memakai Flask untuk backend dan menyediakan antarmuka WhatsApp serta Web PWA. Mode PC mendukung Ollama. Server VM dan Termux dapat memakai provider AI cloud. Data memory disimpan di `XenoMemory.json` pada mesin yang menjalankan backend.
+XenoverseAI memakai Flask untuk backend dan menyediakan antarmuka WhatsApp serta Web PWA. Mode PC mendukung Ollama. Server VM dan Termux dapat memakai provider AI cloud. Data memory disimpan di `XenoMemory.json` pada mesin yang menjalankan backend.
 
 ## Perintah PC yang tersedia
 
-Fitur ini tersedia sejak [V1.8.0](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.8.0). **Aplikasi terbuka di komputer Windows yang menjalankan backend XenoAI.** Kalau kamu mengirim perintah dari HP ke Web PWA yang tersambung ke backend di laptop Windows, aplikasi terbuka di laptop itu.
+Fitur ini tersedia sejak [V1.8.0](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.8.0). **Aplikasi terbuka di komputer Windows yang menjalankan backend XenoverseAI.** Kalau kamu mengirim perintah dari HP ke Web PWA yang tersambung ke backend di laptop Windows, aplikasi terbuka di laptop itu.
 
 Kalau backend berjalan di VM Ubuntu, perintah akan memberi tahu bahwa fitur ini hanya tersedia di Windows. Ini juga berlaku saat VirtualBox berjalan di laptop Windows karena backend berada di dalam VM.
 
@@ -12,17 +12,17 @@ Kirim perintah dari Web PWA yang diizinkan atau dari chat WhatsApp pribadi denga
 
 | Perintah | Aplikasi yang dibuka di Windows |
 | :--- | :--- |
-| `Xeno, buka Notepad` | Notepad bawaan Windows (`notepad.exe`) |
-| `Xeno, buka Kalkulator` | Windows Calculator (`calc.exe`) |
-| `Xeno, buka Paint` | Microsoft Paint (`mspaint.exe`) |
-| `Xeno, buka File Explorer` | File Explorer (`explorer.exe`) |
-| `Xeno, buka VS Code` | Visual Studio Code. VS Code harus terpasang dan perintah `code` tersedia di PATH backend Windows. |
+| `XenoverseAI, buka Notepad` | Notepad bawaan Windows (`notepad.exe`) |
+| `XenoverseAI, buka Kalkulator` | Windows Calculator (`calc.exe`) |
+| `XenoverseAI, buka Paint` | Microsoft Paint (`mspaint.exe`) |
+| `XenoverseAI, buka File Explorer` | File Explorer (`explorer.exe`) |
+| `XenoverseAI, buka VS Code` | Visual Studio Code. VS Code harus terpasang dan perintah `code` tersedia di PATH backend Windows. |
 
 Backend hanya membuka lima aplikasi yang tercantum di tabel.
 
 ## Menjalankan di server VM Ubuntu
 
-Server XenoAI menggunakan Ubuntu 24.04 LTS. Layanan `xeno-backend.service` menjalankan Flask dan Web PWA. Layanan `xeno-bridge.service` menjalankan bridge WhatsApp di VM yang sama. Keduanya dikelola `systemd` dan dikonfigurasi untuk mulai saat VM menyala.
+Server XenoverseAI menggunakan Ubuntu 24.04 LTS. Layanan `xeno-backend.service` menjalankan Flask dan Web PWA. Layanan `xeno-bridge.service` menjalankan bridge WhatsApp di VM yang sama. Keduanya dikelola `systemd` dan dikonfigurasi untuk mulai saat VM menyala.
 
 ```bash
 systemctl is-active xeno-backend.service xeno-bridge.service
@@ -31,57 +31,57 @@ curl --fail --silent --output /dev/null http://127.0.0.1:5000/
 
 Backend mendengarkan di loopback VM pada `127.0.0.1:5000`. Gunakan SSH tunnel yang sudah diotorisasi untuk membuka Web PWA dari luar VM. Jika akun WhatsApp perlu ditautkan ulang, gunakan QR dari bridge dan pindai lewat menu **Perangkat tertaut**. Simpan konfigurasi, data memory, dan sesi WhatsApp di VM.
 
-## Memanggil XenoAI di grup WhatsApp
+## Memanggil XenoverseAI di grup WhatsApp
 
-Di grup yang diizinkan, panggil XenoAI lewat tag @ atau gunakan Reply pada pesan yang ditulis XenoAI. Kutipan dari pesan XenoAI menjadi konteks untuk pertanyaan lanjutan. Saat membalas pesan anggota lain, sertakan tag @XenoAI jika ingin mengajaknya menjawab. Jika pesan hanya berisi tag, XenoAI akan menyapa. Chat pribadi dapat langsung mengirim pertanyaan atau foto.
+Di grup yang diizinkan, panggil XenoverseAI lewat tag @ atau gunakan Reply pada pesan yang ditulis XenoverseAI. Kutipan dari pesan XenoverseAI menjadi konteks untuk pertanyaan lanjutan. Saat membalas pesan anggota lain, sertakan tag @XenoverseAI jika ingin mengajaknya menjawab. Jika pesan hanya berisi tag, XenoverseAI akan menyapa. Chat pribadi dapat langsung mengirim pertanyaan atau foto.
 
 ### Reply berantai dan gaya respons
 
-Di grup, XenoAI mengutip pesan yang sedang dijawab. Pertanyaan lanjutan memakai kutipan yang dipilih sebagai referensi. Jika kamu meminta data terbaru, XenoAI menggunakan topik yang disebutkan dalam pertanyaan atau mengulang kueri dari balasan pencarian yang dikutip. Pencarian langsung memerlukan `TAVILY_API_KEY`. Kueri untuk balasan grup hanya disimpan dalam sesi bridge aktif.
+Di grup, XenoverseAI mengutip pesan yang sedang dijawab. Pertanyaan lanjutan memakai kutipan yang dipilih sebagai referensi. Jika kamu meminta data terbaru, XenoverseAI menggunakan topik yang disebutkan dalam pertanyaan atau mengulang kueri dari balasan pencarian yang dikutip. Pencarian langsung memerlukan `TAVILY_API_KEY`. Kueri untuk balasan grup hanya disimpan dalam sesi bridge aktif.
 
-Sapaan dan riwayat grup ditangani per anggota. XenoAI dapat menyesuaikan kata ganti, slang, dan candaan dengan pesan terbaru, sambil menjaga nada yang sesuai saat pembicaraan serius.
+Sapaan dan riwayat grup ditangani per anggota. XenoverseAI dapat menyesuaikan kata ganti, slang, dan candaan dengan pesan terbaru, sambil menjaga nada yang sesuai saat pembicaraan serius.
 
 ## Analisis video
 
-Kirim satu klip MP4, WebM, MOV, atau 3GP hingga 12 MB. Di WhatsApp, tambahkan pertanyaan di caption jika ada. Jika di grup, gunakan tag @XenoAI atau reply ke pesannya seperti biasa. Di Web PWA, buka **Media** untuk memilih klip dan tekan **Kirim**.
+Kirim satu klip MP4, WebM, MOV, atau 3GP hingga 12 MB. Di WhatsApp, tambahkan pertanyaan di caption jika ada. Jika di grup, gunakan tag @XenoverseAI atau reply ke pesannya seperti biasa. Di Web PWA, buka **Media** untuk memilih klip dan tekan **Kirim**.
 
 Analisis memakai Gemini (`XENO_AI_PROVIDER=gemini`) untuk membaca visual dan audio yang tersedia. Kamu bisa meminta ringkasan, bertanya tentang adegan tertentu, atau meminta perkiraan waktu suatu kejadian. Jika video terlalu panjang atau besar, potong ke bagian yang ingin ditanyakan.
 
 ## Voice note dan video note di WhatsApp
 
-Rekam voice note atau video note bulat dan kirim lewat WhatsApp. XenoAI mengikuti bahasa yang diucapkan. Untuk grup, kirim note dengan Reply pada pesan XenoAI, atau sertakan tag langsung jika pesan mendukung caption.
+Rekam voice note atau video note bulat dan kirim lewat WhatsApp. XenoverseAI mengikuti bahasa yang diucapkan. Untuk grup, kirim note dengan Reply pada pesan XenoverseAI, atau sertakan tag langsung jika pesan mendukung caption.
 
 Batasnya satu note hingga 12 MB. Voice note OGG/Opus diproses langsung oleh Gemini, begitu pula audio dan visual dari video note. Audio asli atau base64-nya tidak masuk riwayat percakapan.
 
-Sejak V1.9.2.3, XenoAI bisa menjawab voice note dengan voice note. Kamu juga bisa menulis “jawab pakai VN”. Backend membuat suara dengan Gemini dan memakai FFmpeg dengan encoder Opus untuk menyiapkan file WhatsApp. Jika suara gagal dibuat atau dikirim, XenoAI mengirim balasan teks. Video note secara default dijawab dengan teks.
+Sejak V1.9.2.3, XenoverseAI bisa menjawab voice note dengan voice note. Kamu juga bisa menulis “jawab pakai VN”. Backend membuat suara dengan Gemini dan memakai FFmpeg dengan encoder Opus untuk menyiapkan file WhatsApp. Jika suara gagal dibuat atau dikirim, XenoverseAI mengirim balasan teks. Video note secara default dijawab dengan teks.
 
 ## Meminta tautan sumber
 
-Tulis “Jelaskan kenapa langit biru dan sertakan sumber” atau lanjutkan obrolan dengan “Link sumbernya mana?” di WhatsApp atau Web PWA. XenoAI memakai Tavily dan mencantumkan URL dari hasil pencarian. Jika topik belum jelas, XenoAI meminta topiknya. Tautan dikirim lewat teks agar bisa dibuka.
+Tulis “Jelaskan kenapa langit biru dan sertakan sumber” atau lanjutkan obrolan dengan “Link sumbernya mana?” di WhatsApp atau Web PWA. XenoverseAI memakai Tavily dan mencantumkan URL dari hasil pencarian. Jika topik belum jelas, XenoverseAI meminta topiknya. Tautan dikirim lewat teks agar bisa dibuka.
 
 Untuk langsung menerima daftar URL, tulis “kirim gua link soal pembahasan teori relativitas”. Pesan lanjutan “link” atau “linknya” memakai topik percakapan terakhir yang tersedia.
 
 Pembuatan gambar dari deskripsi masih ditunda.
 
-## Telepon XenoAI di WhatsApp
+## Telepon XenoverseAI di WhatsApp
 
-Dari chat pribadi, tekan ikon telepon suara. Tunggu XenoAI menyapa, bicara, lalu beri jeda supaya XenoAI bisa menjawab. Percakapan berjalan bergantian. Saat satu panggilan aktif, tunggu hingga panggilan itu selesai. Panggilan berakhir setelah lima menit atau 20 giliran.
+Dari chat pribadi, tekan ikon telepon suara. Tunggu XenoverseAI menyapa, bicara, lalu beri jeda supaya XenoverseAI bisa menjawab. Percakapan berjalan bergantian. Saat satu panggilan aktif, tunggu hingga panggilan itu selesai. Panggilan berakhir setelah lima menit atau 20 giliran.
 
 Jalankan bridge dengan Node.js 24, dependensi dari `npm ci`, dan FFmpeg di PATH. Panggilan memerlukan `XENO_WA_BRIDGE_TOKEN` yang sama pada backend dan bridge, serta provider Gemini pada backend untuk memahami audio dan membuat jawaban bersuara. Endpoint `/call-audio` hanya menerima permintaan lokal dari bridge terautentikasi. Potongan suara diproses di memori dan dikirim ke Gemini untuk dijawab.
 
 ## Panggilan keluarga di WhatsApp
 
-Atur `XENO_FAMILY_NICKNAME_NUMBERS` sebagai daftar nomor yang dipisah koma di konfigurasi privat yang dimuat bridge WhatsApp. Gunakan `XENO_FAMILY_NICKNAME_CORRECTION` untuk pesan koreksi pengirim lain. Aturan ini berlaku untuk chat pribadi. Nomor yang dikenali boleh memanggil XenoAI dengan panggilan keluarga sambil melanjutkan percakapan seperti biasa.
+Atur `XENO_FAMILY_NICKNAME_NUMBERS` sebagai daftar nomor yang dipisah koma di konfigurasi privat yang dimuat bridge WhatsApp. Gunakan `XENO_FAMILY_NICKNAME_CORRECTION` untuk pesan koreksi pengirim lain. Aturan ini berlaku untuk chat pribadi. Nomor yang dikenali boleh memanggil XenoverseAI dengan panggilan keluarga sambil melanjutkan percakapan seperti biasa.
 
 Muat ulang `xeno-bridge.service` setelah memperbarui pengaturan. Tes aturan dengan `node --test tests/test_family_nickname.js`.
 
 ## Memory, bahasa, dan topik guest
 
-Perintah memory menerima sapaan, imbuhan seperti `ingetin` dan `lupain`, serta kata ganti `gue`, `gua`, `gw`, `aku`, dan `saya`. Coba `Halo Xeno, tolong inget ya nama saya Hana`.
+Perintah memory menerima sapaan, imbuhan seperti `ingetin` dan `lupain`, serta kata ganti `gue`, `gua`, `gw`, `aku`, dan `saya`. Coba `Halo XenoverseAI, tolong inget ya nama saya Hana`.
 
-XenoAI mengikuti bahasa pesan sesuai kemampuan model yang aktif. Pilih **Bahasa mikrofon** sebelum bicara di Web PWA. Transkripsi suara memakai kemampuan browser.
+XenoverseAI mengikuti bahasa pesan sesuai kemampuan model yang aktif. Pilih **Bahasa mikrofon** sebelum bicara di Web PWA. Transkripsi suara memakai kemampuan browser.
 
-Untuk membuka ringkasan guest, gunakan akun WhatsApp owner di chat pribadi. Gunakan nomor, misalnya `Xeno, 081200000042 sedang bahas apa?`, atau label seperti `Xeno, Guest 1 lagi bahas apa?`. Untuk nomor Indonesia, format `08...`, `628...`, dan `+628...` didukung. XenoAI menyimpan kategori terakhir di RAM selama sesi server, dengan label sesuai urutan guest yang masuk. Data ringkasan berisi kategori topik, tanpa nomor atau isi percakapan.
+Untuk membuka ringkasan guest, gunakan akun WhatsApp owner di chat pribadi. Gunakan nomor, misalnya `XenoverseAI, 081200000042 sedang bahas apa?`, atau label seperti `XenoverseAI, Guest 1 lagi bahas apa?`. Untuk nomor Indonesia, format `08...`, `628...`, dan `+628...` didukung. XenoverseAI menyimpan kategori terakhir di RAM selama sesi server, dengan label sesuai urutan guest yang masuk. Data ringkasan berisi kategori topik, tanpa nomor atau isi percakapan.
 
 Pada VM, atur `XENO_WA_BRIDGE_TOKEN` dengan nilai acak yang sama untuk backend dan bridge. `XENO_OWNER_NUMBER` menentukan JID akun owner. Bila owner memiliki identitas nomor alternatif yang terverifikasi, atur `XENO_OWNER_WHATSAPP_PN` dengan JID nomornya. Restart kedua layanan setelah memperbarui konfigurasi.
 
@@ -89,7 +89,7 @@ Pada VM, atur `XENO_WA_BRIDGE_TOKEN` dengan nilai acak yang sama untuk backend d
 
 1. Jalankan Ollama dan pastikan model yang ditentukan di `webhook_xeno.py` sudah tersedia.
 2. Dari folder proyek, aktifkan environment Python yang memiliki dependensi backend, lalu jalankan `python webhook_xeno.py`.
-3. Buka `http://127.0.0.1:5000` di PC. Pasang XenoAI lewat tombol **Pasang** jika browser menawarkannya.
+3. Buka `http://127.0.0.1:5000` di PC. Pasang XenoverseAI lewat tombol **Pasang** jika browser menawarkannya.
 4. Untuk mengakses dari HP di jaringan Wi-Fi yang sama, buka `http://IP-PC:5000` dan berikan token `XENO_WEB_TOKEN` yang sama di browser HP.
 
 Jangan membuka port server langsung ke internet. Akses mikrofon dan pemasangan PWA dari perangkat lain memerlukan origin HTTPS yang dipercaya browser. Pada iPhone, tambahkan situs ke Home Screen melalui menu berbagi browser. Speech recognition bergantung pada dukungan browser dan bahasa perangkat.
@@ -101,7 +101,7 @@ Untuk menjalankan server sementara langsung dari HP Android:
 1. Pasang Termux dan instal Python + dependensi minimal:
    `pkg update && pkg install python`
    `pip install -r requirements.txt`
-2. Salin folder XenoAI (`webhook_xeno.py`, `static/`, `requirements.txt`, `start_termux.sh`, dan opsional `XenoMemory.json`) ke Termux.
+2. Salin folder Project-XenoAi (`webhook_xeno.py`, `static/`, `requirements.txt`, `start_termux.sh`, dan opsional `XenoMemory.json`) ke Termux.
 3. Pilih provider AI cloud (karena `qwen3:8b` dan `tts_server.py` terlalu berat untuk HP; suara balasan di browser HP otomatis memakai `speechSynthesis` bawaan browser):
    - **Gemini**:
      `export XENO_AI_PROVIDER=gemini`

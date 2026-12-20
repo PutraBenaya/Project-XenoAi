@@ -1,8 +1,8 @@
 <div align="center">
 
-# Project-XenoAi
+# XenoverseAI
 
-**Asisten AI pribadi untuk WhatsApp dan Web PWA. XenoAI berjalan di server VM Ubuntu, PC Windows dengan Ollama, atau Android lewat Termux.**
+**Asisten AI pribadi untuk WhatsApp dan Web PWA. XenoverseAI berjalan di server VM Ubuntu, PC Windows dengan Ollama, atau Android lewat Termux.**
 
 [![Version](https://img.shields.io/badge/Version-v1.9.2.5-blue?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.5-voice)
 [![Next](https://img.shields.io/badge/Target-v2.0-purple?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases)
@@ -16,9 +16,11 @@
 
 ## Tentang Proyek
 
-**XenoAI** adalah asisten AI pribadi dengan antarmuka WhatsApp dan Web PWA. Fitur utamanya mencakup analisis tautan dan gambar, balasan bilingual, *push-to-talk*, dan panel log.
+Panggil asisten dengan **XenoverseAI**. Sapaan lama **Xeno** dan **XenoAi** tetap dikenali. Di grup WhatsApp, gunakan tag langsung atau balas pesan bot.
 
-**V1.9** menambahkan deployment di server XenoAI pada VM Ubuntu 24.04 LTS. Backend Flask dan bridge WhatsApp berjalan sebagai layanan `systemd` dan dimulai saat VM menyala. Mode PC dengan Ollama dan mode Android dengan Termux tetap tersedia.
+**XenoverseAI** adalah asisten AI pribadi dengan antarmuka WhatsApp dan Web PWA. Fitur utamanya mencakup analisis tautan dan gambar, balasan bilingual, *push-to-talk*, dan panel log.
+
+**V1.9** menambahkan deployment di server XenoverseAI pada VM Ubuntu 24.04 LTS. Backend Flask dan bridge WhatsApp berjalan sebagai layanan `systemd` dan dimulai saat VM menyala. Mode PC dengan Ollama dan mode Android dengan Termux tetap tersedia.
 
 ## Arsitektur Sistem
 
@@ -54,26 +56,26 @@ flowchart LR
 | **Analisa Link** | Otomatis menganalisa link YouTube (oEmbed/metadata/transkrip), TikTok (redirect + oEmbed), Instagram (metadata publik), dan artikel web dengan SSRF guard. |
 | **Analisa Gambar** | Kirim atau paste foto lewat Web UI dan WhatsApp (`imageMessage`) dengan validasi MIME/ukuran (maks. 3 gambar, 6 MB/gambar). |
 | **Analisis Video** | Lampirkan satu klip MP4, WebM, MOV, atau 3GP hingga 12 MB melalui WhatsApp atau Web PWA. Gemini menganalisis visual dan audio (jika tersedia). |
-| **Voice Note dan Video Note** | XenoAI memahami voice note OGG/Opus dan video note bulat WhatsApp hingga 12 MB. XenoAI bisa membalas VN dengan VN dan beralih ke teks jika pembuatan suara gagal. |
-| **Tautan Sumber** | Minta tautan sumber di WhatsApp atau Web PWA. XenoAI mencari topiknya dengan Tavily dan mencantumkan URL dari hasil pencarian. |
-| **Panggilan Suara WhatsApp** | Telepon XenoAI dari chat pribadi. XenoAI menyapa, mendengarkan ucapan, lalu menjawab dengan suara selama panggilan. |
+| **Voice Note dan Video Note** | XenoverseAI memahami voice note OGG/Opus dan video note bulat WhatsApp hingga 12 MB. XenoverseAI bisa membalas VN dengan VN dan beralih ke teks jika pembuatan suara gagal. |
+| **Tautan Sumber** | Minta tautan sumber di WhatsApp atau Web PWA. XenoverseAI mencari topiknya dengan Tavily dan mencantumkan URL dari hasil pencarian. |
+| **Panggilan Suara WhatsApp** | Telepon XenoverseAI dari chat pribadi. XenoverseAI menyapa, mendengarkan ucapan, lalu menjawab dengan suara selama panggilan. |
 | **Percakapan Multibahasa** | Balasan mengikuti bahasa percakapan sesuai kemampuan model, termasuk bahasa Jepang. Bahasa mikrofon Web PWA dapat dipilih berdasarkan dukungan browser. |
-| **Mention di Grup WhatsApp** | Panggil XenoAI dengan tag @ atau reply langsung ke pesannya di grup yang diizinkan. XenoAI memakai kutipan sebagai konteks untuk balasan. |
-| **Reply berantai dan gaya per anggota** | XenoAI membalas di thread WhatsApp, memakai kutipan yang dipilih sebagai konteks, dan mengikuti sapaan serta gaya anggota yang sedang mengobrol. Jika data terkini diminta dalam reply, XenoAI dapat mengulang pencarian Tavily untuk topiknya. |
+| **Mention di Grup WhatsApp** | Panggil XenoverseAI dengan tag @ atau reply langsung ke pesannya di grup yang diizinkan. XenoverseAI memakai kutipan sebagai konteks untuk balasan. |
+| **Reply berantai dan gaya per anggota** | XenoverseAI membalas di thread WhatsApp, memakai kutipan yang dipilih sebagai konteks, dan mengikuti sapaan serta gaya anggota yang sedang mengobrol. Jika data terkini diminta dalam reply, XenoverseAI dapat mengulang pencarian Tavily untuk topiknya. |
 | **Topik Guest untuk Owner** | Benaya dapat meminta topik terakhir guest melalui chat pribadi WhatsApp yang terverifikasi. Gunakan nomor WhatsApp atau label Guest 1, Guest 2, dan seterusnya pada sesi server aktif. |
 | **Privasi Owner Seimbang** | `GUEST` bisa mengetahui info dasar owner seperlunya (nama & umur bila diisi), namun tetap dilarang mengakses IP, server URL, token, API key, JID/nomor, tempat kerja, kampus, maupun catatan pribadi. |
 | **Web PWA + Live Log** | Dapat dipasang di HP/PC dan dipantau lewat tombol **Log** (`GET /logs`) dengan proteksi header `X-Xeno-Token`. |
-| **Panggilan keluarga di WhatsApp** | XenoAI dapat menerima panggilan seperti Mama atau Mami dari nomor yang dikonfigurasi. Pengirim lain mendapat koreksi identitas yang sopan. |
+| **Panggilan keluarga di WhatsApp** | XenoverseAI dapat menerima panggilan seperti Mama atau Mami dari nomor yang dikonfigurasi. Pengirim lain mendapat koreksi identitas yang sopan. |
 | **Server VM Ubuntu** | Backend Flask dan bridge WhatsApp berjalan sebagai dua layanan `systemd` di VM yang sama. |
 | **Termux Mobile Mode** | Siap jalan langsung di HP Android lewat [`start_termux.sh`](start_termux.sh) dan [`requirements.txt`](requirements.txt) tanpa dependensi berat. |
 
 ### Perintah Chat
 
-- **Memory**: `Halo Xeno, tolong inget nama saya Hana`, `Xeno, apa yang kamu inget tentang aku?`, atau `Xeno, hapus usia saya`.
-- **Topik guest (WhatsApp owner)**: `Xeno, 081200000042 sedang bahas apa?`, `Xeno, Guest 1 lagi bahas apa?`, atau `Xeno, apa topik guest lain?`.
+- **Memory**: `Halo XenoverseAI, tolong inget nama saya Hana`, `XenoverseAI, apa yang kamu inget tentang aku?`, atau `XenoverseAI, hapus usia saya`.
+- **Topik guest (WhatsApp owner)**: `XenoverseAI, 081200000042 sedang bahas apa?`, `XenoverseAI, Guest 1 lagi bahas apa?`, atau `XenoverseAI, apa topik guest lain?`.
 - **Analisa Link & Gambar**: cukup kirim URL (`https://...`) atau lampirkan foto bersama pertanyaan/caption
 - **Web Search**: `cari <topik>`, `search <topik>`, atau `web <topik>`
-- **Buka aplikasi PC (Owner, sejak V1.8.0)**. Jalankan `Xeno, buka Notepad` atau pilih Kalkulator, Paint, File Explorer, atau VS Code. Aplikasi terbuka di komputer Windows yang menjalankan backend XenoAI. Jika backend berjalan di VM Ubuntu, perintah akan memberi tahu bahwa fitur ini hanya tersedia di Windows. [Daftar perintah dan contoh penggunaan](XENOAI.md#perintah-pc-yang-tersedia)
+- **Buka aplikasi PC (Owner, sejak V1.8.0)**. Jalankan `XenoverseAI, buka Notepad` atau pilih Kalkulator, Paint, File Explorer, atau VS Code. Aplikasi terbuka di komputer Windows yang menjalankan backend XenoverseAI. Jika backend berjalan di VM Ubuntu, perintah akan memberi tahu bahwa fitur ini hanya tersedia di Windows. [Daftar perintah dan contoh penggunaan](XENOAI.md#perintah-pc-yang-tersedia)
 
 ---
 
@@ -109,7 +111,7 @@ Project-XenoAi/
 
 ## Cara Menjalankan
 
-### 1. Server XenoAI (VM Ubuntu)
+### 1. Server XenoverseAI (VM Ubuntu)
 
 VM menjalankan `xeno-backend.service` untuk backend Flask dan Web PWA, serta `xeno-bridge.service` untuk WhatsApp. Bridge mengakses backend melalui `127.0.0.1:5000` di dalam VM. Pada instalasi VirtualBox, host fisik dan VM perlu tetap menyala agar layanan tersedia.
 
@@ -180,13 +182,13 @@ python -m unittest discover -s tests -v
 | **v1.7.0** | Released | Penambahan `XenoMemory.json` terstruktur (`name`, `work`, `education`), *Context/Mood Detection*, dan perbaikan parser `.startswith()`. | [`v1.7.0`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.7.0) • [Doc V1.7](docs/XenoAi%20V1.7.docx) |
 | **v1.8.0** | Released | Web PWA (*push-to-talk* & TTS fallback), PC commands terbatas, Tavily web search, multi-provider AI (`ollama`/`gemini`/`openai_compat`), mode Termux HP, dan 12 unit test. | [`v1.8.0`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.8.0) • [XENOAI.md](XENOAI.md) |
 | **v1.8.1** | Released | Analisa link (`link_analyzer.py`), analisa gambar Web UI & WhatsApp, balasan bilingual EN/ID, privasi owner seimbang (`umur`), panel log live (`/logs`), `fetchLatestBaileysVersion`, dan 18 unit test. | [`v1.8.1`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.8.1) • [XENOAI.md](XENOAI.md) |
-| **v1.9.0** | Released | Deployment XenoAI di server VM Ubuntu dengan backend Flask dan bridge WhatsApp sebagai layanan `systemd`. | [`v1.9.0`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.0) |
+| **v1.9.0** | Released | Deployment XenoverseAI di server VM Ubuntu dengan backend Flask dan bridge WhatsApp sebagai layanan `systemd`. | [`v1.9.0`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.0) |
 | **v1.9.1** | Released | Panggilan keluarga untuk nomor yang dikonfigurasi dalam chat pribadi WhatsApp. | [`v1.9.1`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1) |
 | **v1.9.1.3** | Released | Parser memory yang lebih fleksibel, percakapan multibahasa, dan kategori topik guest untuk owner. | [`v1.9.1.3`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.3) |
 | **v1.9.1.4** | Released | Pencarian topik guest berdasarkan nomor WhatsApp untuk akun owner. | [`v1.9.1.4`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.4) |
-| **v1.9.1.5** | Released | Balasan di grup WhatsApp hanya untuk mention langsung ke akun XenoAI. | [`v1.9.1.5`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.5) |
-| **v1.9.1.5.1** | Released | Perbaikan tag grup. Reply perlu tag langsung ke XenoAI di teks atau caption pesan baru. | [`v1.9.1.5.1`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.5.1) |
-| **v1.9.1.5.2** | Released | Reply langsung ke pesan XenoAI di grup berfungsi tanpa tag dan membawa konteks kutipan. | [`v1.9.1.5.2`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.5.2) |
+| **v1.9.1.5** | Released | Balasan di grup WhatsApp hanya untuk mention langsung ke akun XenoverseAI. | [`v1.9.1.5`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.5) |
+| **v1.9.1.5.1** | Released | Perbaikan tag grup. Reply perlu tag langsung ke XenoverseAI di teks atau caption pesan baru. | [`v1.9.1.5.1`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.5.1) |
+| **v1.9.1.5.2** | Released | Reply langsung ke pesan XenoverseAI di grup berfungsi tanpa tag dan membawa konteks kutipan. | [`v1.9.1.5.2`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.5.2) |
 | **v1.9.1.5.3** | Released | Reply berantai dengan pencarian terbaru, sapaan per anggota grup, dan gaya respons dinamis. | [`v1.9.1.5.3`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.1.5.3) |
 | **v1.9.2** | Released | Analisis video multimodal Gemini lewat WhatsApp dan Web PWA. | [`v1.9.2`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2) |
 | **v1.9.2.1** | Released | Balasan teks untuk voice note dan video note WhatsApp menggunakan Gemini. | [`v1.9.2.1`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.1) |
@@ -200,10 +202,10 @@ python -m unittest discover -s tests -v
 - [x] Migrasi ke `@whiskeysockets/baileys`, Python Flask, dan AI lokal Ollama (`qwen3:8b`)
 - [x] Structured memory (`name`, `age`, `work`, `education.campus`, `education.major`) & penghapusan field spesifik
 - [x] Web PWA, *push-to-talk*, multi-provider AI, dukungan Termux Android, analisa link, analisa gambar, bilingual, & live log panel
-- [x] Menjalankan XenoAI di server VM Ubuntu dengan layanan `systemd`
+- [x] Menjalankan XenoverseAI di server VM Ubuntu dengan layanan `systemd`
 - [x] Analisis video multimodal via Gemini di WhatsApp dan Web PWA
 - [ ] Memperluas schema memory (`skills`, `hobby`, `experience`, preferensi)
-- [x] Melonggarkan parser perintah memory & variasi kata ganti (`halo xeno ...`, `inget`, `gue`/`gua`/`gw`/`aku`/`saya`)
+- [x] Melonggarkan parser perintah memory & variasi kata ganti (`halo XenoverseAI ...`, `inget`, `gue`/`gua`/`gw`/`aku`/`saya`)
 - [ ] Menyediakan HTTPS tepercaya untuk akses mikrofon & PWA lintas perangkat
 - [ ] Memisahkan adapter perangkat per OS serta menambahkan wake word lokal
 
@@ -211,6 +213,6 @@ python -m unittest discover -s tests -v
 
 <div align="center">
 
-Dokumentasi & kode **Project-XenoAi** oleh [PutraBenaya](https://github.com/PutraBenaya) — lihat semua rilis di halaman [Releases](https://github.com/PutraBenaya/Project-XenoAi/releases).
+Dokumentasi & kode **XenoverseAI** oleh [PutraBenaya](https://github.com/PutraBenaya) — lihat semua rilis di halaman [Releases](https://github.com/PutraBenaya/Project-XenoAi/releases).
 
 </div>

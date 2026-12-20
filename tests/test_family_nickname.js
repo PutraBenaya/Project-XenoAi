@@ -7,13 +7,17 @@ const config = readFamilyNicknameConfig({
     XENO_FAMILY_NICKNAME_CORRECTION: "Aku XenoAI. Ini keterangan keluarga dari konfigurasi."
 });
 
+test("updates the old name in configured greetings", () => {
+    assert.equal(config.correction, "Aku XenoverseAI. Ini keterangan keluarga dari konfigurasi.");
+});
+
 test("accepts a standalone nickname from a listed phone", async () => {
     const result = await familyNicknameAction("Halo, Mami!", {
         remoteJid: "12025550123:5@s.whatsapp.net"
     }, config);
 
     assert.equal(result.text, "");
-    assert.match(result.greeting, /panggil aku Mami\. Aku XenoAI/);
+    assert.match(result.greeting, /panggil aku Mami\. Aku XenoverseAI/);
 });
 
 test("keeps the request after an accepted nickname and resolves alternate phone JIDs", async () => {
