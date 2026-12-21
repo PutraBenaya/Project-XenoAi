@@ -1,6 +1,10 @@
-# XenoverseAI V1.9.2.5
+# XenoverseAI V1.9.2.5.1
 
 XenoverseAI memakai Flask untuk backend dan menyediakan antarmuka WhatsApp serta Web PWA. Mode PC mendukung Ollama. Server VM dan Termux dapat memakai provider AI cloud. Data memory disimpan di `XenoMemory.json` pada mesin yang menjalankan backend.
+
+## Waktu WIB
+
+Untuk pertanyaan seperti “XenoverseAI, sekarang jam berapa?”, bot membaca jam server dalam WIB (UTC+7) tanpa memanggil model atau pencarian web. Untuk percakapan lain, termasuk VN dan panggilan, model menerima tanggal dan jam WIB terbaru pada setiap giliran.
 
 ## Perintah PC yang tersedia
 
