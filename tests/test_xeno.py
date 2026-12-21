@@ -4,6 +4,7 @@ import os
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -27,6 +28,32 @@ class XenoTestCase(unittest.TestCase):
             xeno.conversation_history.clear()
 
         self.client = xeno.app.test_client()
+
+    def test_wib_clock_reads_each_turn_without_model_or_search(self):
+        with (
+            patch.object(xeno, "datetime") as clock,
+            patch.object(xeno, "generate_ai_reply") as ai,
+            patch.object(xeno, "search_web") as search,
+            patch.object(xeno, "WA_BRIDGE_TOKEN", "test-bridge-token"),
+        ):
+            for utc, text, expected in [
+                ("2026-12-21T03:57", "XenoverseAI, sekarang jam berapa?", "10.57"),
+                ("2026-12-21T16:59", "Jam brp skrg?", "23.59"),
+                ("2026-12-21T17:00", "Pukul berapa WIB sekarang, Xeno?", "00.00"),
+            ]:
+                instant = datetime.fromisoformat(utc).replace(tzinfo=timezone.utc)
+                clock.now.side_effect = lambda tz=None: instant.astimezone(tz)
+                result = self.client.post("/message", json={
+                    "from": "12025550123@s.whatsapp.net", "text": text,
+                }, headers={"X-Xeno-Bridge-Token": "test-bridge-token"})
+                self.assertEqual(result.json["reply"], f"Sekarang pukul {expected} WIB.")
+            self.assertIn("2026-12-22 00:00:00 WIB", xeno.clock_context(instant.astimezone(xeno.WIB)))
+            search.assert_not_called()
+            ai.assert_not_called()
+
+    def test_time_questions_preserve_other_intents(self):
+        for text in ("jam berapa di Tokyo?", "jam berapa WITA?", "jam berapa kereta tiba?", "berapa jam lagi?"):
+            self.assertFalse(xeno.asks_for_time(text))
 
     def test_public_and_legacy_names(self):
         for name in ("XenoverseAI", "Xenoverse AI", "XenoAi", "Xeno"):
@@ -731,6 +758,7 @@ class XenoTestCase(unittest.TestCase):
             self.assertEqual(result.status_code, 200)
             self.assertEqual(result.json["reply"], "Oke, kita lanjut.")
             self.assertEqual(base64.b64decode(result.json["audio"]), b"RIFFspoken")
+            self.assertIn("WIB (UTC+7)", model.call_args.args[0][0]["content"])
             sent = model.call_args.kwargs["audio"]
             self.assertEqual(sent["mime_type"], "audio/wav")
             self.assertEqual(base64.b64decode(sent["data"])[44:], base64.b64decode(pcm))

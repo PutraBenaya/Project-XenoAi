@@ -4,7 +4,7 @@
 
 **Asisten AI pribadi untuk WhatsApp dan Web PWA. XenoverseAI berjalan di server VM Ubuntu, PC Windows dengan Ollama, atau Android lewat Termux.**
 
-[![Version](https://img.shields.io/badge/Version-v1.9.2.5-blue?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.5-voice)
+[![Version](https://img.shields.io/badge/Version-v1.9.2.5.1-blue?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.5.1)
 [![Next](https://img.shields.io/badge/Target-v2.0-purple?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases)
 [![WhatsApp](https://img.shields.io/badge/WhatsApp-Baileys-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)](https://github.com/WhiskeySockets/Baileys)
 [![Backend](https://img.shields.io/badge/Backend-Python%20Flask-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://flask.palletsprojects.com/)
@@ -48,7 +48,7 @@ flowchart LR
 
 ---
 
-## Fitur Utama (V1.9.2.5)
+## Fitur Utama (V1.9.2.5.1)
 
 | Komponen | Deskripsi |
 | :--- | :--- |
@@ -194,7 +194,8 @@ python -m unittest discover -s tests -v
 | **v1.9.2.1** | Released | Balasan teks untuk voice note dan video note WhatsApp menggunakan Gemini. | [`v1.9.2.1`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.1) |
 | **v1.9.2.3** | Included | Mengirim balasan berupa voice note (VN) di WhatsApp. | [`v1.9.2.4`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.4) |
 | **v1.9.2.4** | Released | Balasan voice note dan tautan sumber. Pembuatan gambar ditunda. | [`v1.9.2.4`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.4) |
-| **v1.9.2.5** | Latest | Panggilan suara pribadi melalui WhatsApp. | [Rilis panggilan suara](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.5-voice) |
+| **v1.9.2.5** | Released | Panggilan suara pribadi melalui WhatsApp. | [Rilis panggilan suara](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.5-voice) |
+| **v1.9.2.5.1** | Latest | Jawaban jam langsung dari server dalam WIB. Chat, VN, dan panggilan menerima waktu terbaru. | [Perbaikan waktu](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.5.1) |
 | **v2.0.0** | Next | Analisa video, penyempurnaan schema memory, parser bahasa lebih fleksibel, HTTPS tepercaya untuk HP, dan perluasan integrasi perangkat. | — |
 
 ### Roadmap Menuju V2.0
