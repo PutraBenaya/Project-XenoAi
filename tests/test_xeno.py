@@ -275,6 +275,28 @@ class XenoTestCase(unittest.TestCase):
     # Multi-Provider AI Routing
     # ------------------------------------------
 
+    def test_failover_one_reply_one_history_and_separate_keys(self):
+        unavailable = xeno.requests.Response()
+        unavailable.status_code = 503
+        backup = MagicMock()
+        backup.json.return_value = {"choices": [{"message": {"content": "Jawaban cadangan"}}]}
+        with (
+            patch.dict(os.environ, {"XENO_AI_PROVIDER": "gemini", "XENO_AI_API_KEY": "primary-secret",
+                                    "XENO_FALLBACK_ENABLED": "true", "XENO_GROQ_MODEL": "backup",
+                                    "XENO_GROQ_API_KEY": "backup-secret"}),
+            patch("text_failover.time.sleep"),
+            patch.object(xeno.requests, "post", side_effect=[unavailable, unavailable, backup]) as post,
+        ):
+            result = self.client.post("/message", json={"from": xeno.WEB_SENDER_ID, "text": "Halo!"})
+        self.assertEqual(result.json["reply"], "Jawaban cadangan")
+        self.assertEqual(post.call_count, 3)
+        call = post.call_args
+        self.assertEqual(call.args[0], "https://api.groq.com/openai/v1/chat/completions")
+        self.assertNotIn("primary-secret", repr(call))
+        self.assertEqual(call.kwargs["headers"]["Authorization"], "Bearer backup-secret")
+        self.assertFalse(call.kwargs["allow_redirects"])
+        self.assertEqual([m["role"] for m in xeno.conversation_history[xeno.OWNER_NUMBER]], ["user", "assistant"])
+
     def test_gemini_provider_formats_payload_and_header_key(self):
         mock_resp = MagicMock()
         mock_resp.json.return_value = {

@@ -4,7 +4,7 @@
 
 **Asisten AI pribadi untuk WhatsApp dan Web PWA. XenoverseAI berjalan di server VM Ubuntu, PC Windows dengan Ollama, atau Android lewat Termux.**
 
-[![Version](https://img.shields.io/badge/Version-v1.9.2.5.1-blue?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.5.1)
+[![Version](https://img.shields.io/badge/Version-v1.9.3-blue?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.3)
 [![Next](https://img.shields.io/badge/Target-v2.0-purple?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases)
 [![WhatsApp](https://img.shields.io/badge/WhatsApp-Baileys-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)](https://github.com/WhiskeySockets/Baileys)
 [![Backend](https://img.shields.io/badge/Backend-Python%20Flask-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://flask.palletsprojects.com/)
@@ -48,7 +48,32 @@ flowchart LR
 
 ---
 
-## Fitur Utama (V1.9.2.5.1)
+## Cadangan chat teks V1.9.3
+
+Gemini tetap menjadi pilihan pertama. Aktifkan hanya jika kamu setuju Groq memproses konteks chat, termasuk pesan, riwayat, memori, kutipan dan hasil pencarian yang disertakan. Secara bawaan fitur ini mati. Tambahkan ke konfigurasi backend lokal dan mulai ulang backend. Gunakan kunci Groq terpisah dan [model yang tersedia](https://console.groq.com/docs/models).
+
+```dotenv
+XENO_AI_PROVIDER=gemini
+XENO_FALLBACK_ENABLED=true
+XENO_GROQ_MODEL=llama-3.3-70b-versatile
+XENO_GROQ_API_KEY=
+```
+
+- Isi kunci Groq secara lokal. Pertahankan kunci utama dan model Gemini. Set `XENO_FALLBACK_ENABLED=false` untuk menonaktifkan. Tanpa kunci atau model cadangan, Gemini berjalan seperti biasa.
+- Untuk 503, bot mencoba lagi sekali setelah satu detik atau mengikuti Retry-After jika waktu mencukupi. Jika tetap gagal, bot mencoba Groq sekali. Untuk timeout atau 429, bot langsung mencoba Groq. Setelah 429, bot menunggu 30 detik atau mengikuti Retry-After sebelum mencoba Gemini kembali. Jeda berlaku per proses dan dibagi semua chat teks.
+- Anggaran percobaan 45 detik. Setelah jeda, pesan berikutnya mencoba Gemini kembali. Status dan durasi percobaan tersedia di log backend. Kesalahan autentikasi, gambar, VN masuk, video, telepon, TTS dan provider lain tetap memakai alur semula.
+
+### Update instalasi Termux yang sudah ada
+
+Hentikan backend dengan Ctrl+C. Biarkan sesi WhatsApp berjalan. Di sesi backend jalankan:
+
+```bash
+curl -fLsS https://github.com/PutraBenaya/Project-XenoAi/releases/download/v1.9.3/termux-update.sh -o ~/termux-update.sh && bash ~/termux-update.sh
+```
+
+Masukkan kunci Groq saat diminta atau tekan Enter untuk mempertahankan konfigurasi lama. Skrip memeriksa SHA-256 paket, mencadangkan file di samping folder instalasi, lalu menjalankan backend. Instalasi harus sudah memiliki `.env.termux` dan `webhook_xeno.py`. Untuk lokasi khusus, jalankan `export XENO_DIR=~/nama_folder` lebih dahulu. Simpan cadangan secara privat karena berisi konfigurasi. Sesi WhatsApp dan memori tidak ditimpa.
+
+## Fitur Utama (V1.9.3)
 
 | Komponen | Deskripsi |
 | :--- | :--- |
@@ -195,7 +220,8 @@ python -m unittest discover -s tests -v
 | **v1.9.2.3** | Included | Mengirim balasan berupa voice note (VN) di WhatsApp. | [`v1.9.2.4`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.4) |
 | **v1.9.2.4** | Released | Balasan voice note dan tautan sumber. Pembuatan gambar ditunda. | [`v1.9.2.4`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.4) |
 | **v1.9.2.5** | Released | Panggilan suara pribadi melalui WhatsApp. | [Rilis panggilan suara](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.5-voice) |
-| **v1.9.2.5.1** | Latest | Jawaban jam langsung dari server dalam WIB. Chat, VN, dan panggilan menerima waktu terbaru. | [Perbaikan waktu](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.5.1) |
+| **v1.9.2.5.1** | Released | Jawaban jam langsung dari server dalam WIB. Chat, VN, dan panggilan menerima waktu terbaru. | [Perbaikan waktu](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.5.1) |
+| **v1.9.3** | Latest | Failover chat Gemini ke Groq dan pembaruan backend Termux. | [Unduh V1.9.3](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.3) |
 | **v2.0.0** | Next | Analisa video, penyempurnaan schema memory, parser bahasa lebih fleksibel, HTTPS tepercaya untuk HP, dan perluasan integrasi perangkat. | — |
 
 ### Roadmap Menuju V2.0

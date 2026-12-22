@@ -4,6 +4,7 @@ try:
 except ImportError:
     TavilyClient = None
 import requests
+import text_failover
 import json
 import os
 import re
@@ -1565,9 +1566,10 @@ def _call_ollama(messages, model, images=None):
     return result["message"]["content"]
 
 
-def _call_openai_compat(messages, model, images=None):
-    api_key = get_ai_api_key()
-    url = _normalize_openai_url(os.getenv("XENO_OPENAI_BASE_URL", OPENAI_BASE_URL).strip())
+def _call_openai_compat(messages, model, images=None, *, endpoint=None, api_key=None, timeout=60):
+    if api_key is None:
+        api_key = get_ai_api_key()
+    url = _normalize_openai_url(endpoint or os.getenv("XENO_OPENAI_BASE_URL", OPENAI_BASE_URL).strip())
     is_local = "127.0.0.1" in url or "localhost" in url
     if not api_key and not is_local:
         raise ValueError("XENO_AI_API_KEY belum diset untuk provider openai_compat.")
@@ -1600,7 +1602,8 @@ def _call_openai_compat(messages, model, images=None):
             "temperature": 0.7,
             "max_tokens": 450,
         },
-        timeout=60,
+        timeout=timeout,
+        allow_redirects=endpoint is None,
     )
     response.raise_for_status()
     result = response.json()
@@ -1689,6 +1692,8 @@ def generate_ai_reply(messages, images=None, video=None, audio=None):
     if provider == "openai_compat":
         return _call_openai_compat(messages, model, images=images)
     if provider == "gemini":
+        if not images:
+            return text_failover.reply(messages, model, get_ai_api_key(), _call_gemini, _call_openai_compat)
         return _call_gemini(messages, model, images=images)
     raise ValueError(f"AI provider tidak dikenal: {provider}")
 
@@ -2261,8 +2266,7 @@ ATURAN PENGGUNAAN HASIL:
         }), 400
 
     except Exception as error:
-        print("\n=== ERROR AI PROVIDER ===")
-        print(error)
+        print("\n=== ERROR AI PROVIDER ===", type(error).__name__)
 
         if wants_sources and sources:
             response = {"reply": "Sumber yang kutemukan:\n" + "\n".join(f"- {url}" for url in sources)}
@@ -2270,7 +2274,7 @@ ATURAN PENGGUNAAN HASIL:
                 response["search_query"] = query
             return jsonify(response)
         return jsonify({
-            "reply": "Bentar, otak XenoverseAI lagi loading."
+            "reply": "Aku belum bisa menjawab sekarang. Coba lagi sebentar, ya."
         }), 500
 
 

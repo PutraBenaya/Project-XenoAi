@@ -1,6 +1,8 @@
-# XenoverseAI V1.9.2.5.1
+# XenoverseAI V1.9.3
 
 XenoverseAI memakai Flask untuk backend dan menyediakan antarmuka WhatsApp serta Web PWA. Mode PC mendukung Ollama. Server VM dan Termux dapat memakai provider AI cloud. Data memory disimpan di `XenoMemory.json` pada mesin yang menjalankan backend.
+
+Lihat [pengaturan failover Gemini dan Groq serta pembaruan Termux](README.md#cadangan-chat-teks-v193). Sertakan `text_failover.py` dalam instalasi manual.
 
 ## Waktu WIB
 
