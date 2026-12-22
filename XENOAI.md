@@ -102,24 +102,87 @@ Jangan membuka port server langsung ke internet. Akses mikrofon dan pemasangan P
 
 ## Menjalankan di HP Android (Termux, tanpa menyalakan laptop)
 
-Untuk menjalankan server sementara langsung dari HP Android:
+### Kalau langsung kembali ke tanda $
 
-1. Pasang Termux dan instal Python + dependensi minimal:
-   `pkg update && pkg install python`
-   `pip install -r requirements.txt`
-2. Salin folder Project-XenoAi (`webhook_xeno.py`, `static/`, `requirements.txt`, `start_termux.sh`, dan opsional `XenoMemory.json`) ke Termux.
-3. Pilih provider AI cloud (karena `qwen3:8b` dan `tts_server.py` terlalu berat untuk HP; suara balasan di browser HP otomatis memakai `speechSynthesis` bawaan browser):
-   - **Gemini**:
-     `export XENO_AI_PROVIDER=gemini`
-     `export XENO_AI_API_KEY="isi-api-key-kamu"`
-     `export XENO_AI_MODEL="gemini-3.5-flash-lite"` *(opsional)*
-   - **OpenAI-compatible (Groq / OpenRouter / dll.)**:
-     `export XENO_AI_PROVIDER=openai_compat`
-     `export XENO_OPENAI_BASE_URL="https://api.groq.com/openai/v1/chat/completions"`
-     `export XENO_AI_API_KEY="isi-api-key-kamu"`
-     `export XENO_AI_MODEL="llama-3.3-70b-versatile"`
-   *(Atau simpan variabel di atas ke file `.env.termux` agar tidak perlu mengetik ulang.)*
-4. Jalankan `bash start_termux.sh` (atau `python webhook_xeno.py`), lalu buka `http://127.0.0.1:5000` di Chrome HP.
+Perintah update V1.9.3 ditujukan untuk backend yang sudah terpasang. Jika layar kembali ke prompt `$`, proses di sesi itu sudah selesai atau berhenti. Backend lain mungkin masih berjalan. Buka [halaman lokal](http://127.0.0.1:5000) di HP yang sama. Jika halaman terbuka, kirim pertanyaan teks lewat web untuk memastikan server benar-benar menjawab.
+
+**Cari folder instalasi di Termux.** Jalankan dari sesi yang sudah kembali ke prompt.
+
+```bash
+find "$HOME" -maxdepth 4 -type f -name webhook_xeno.py ! -path '*/.xeno-backup-*/*'
+```
+
+Jika hasilnya berakhir dengan `/XenoverseAI/webhook_xeno.py`, gunakan `~/XenoverseAI`. Kalau berakhir dengan `/xenoai/webhook_xeno.py`, gunakan `~/xenoai`. Huruf besar dan kecil berpengaruh. Jangan pilih folder cadangan. Jika tidak ada hasil, cek lokasi lain tempat kamu menyimpan proyek atau ikuti bagian instalasi baru.
+
+**Masuk ke folder tersebut.** Ganti nama folder pada contoh sesuai hasil tadi. Jalankan tiap blok secara terpisah.
+
+```bash
+cd ~/XenoverseAI && pwd && ls -a .env.termux webhook_xeno.py start_termux.sh text_failover.py
+```
+
+Kalau semua file ada, jalankan backend langsung. Perhatikan baris terakhir jika kembali ke prompt.
+
+```bash
+bash start_termux.sh
+```
+
+| Yang terlihat | Langkah berikutnya |
+|---|---|
+| `Running on ...:5000` dan tidak ada prompt | Biarkan sesi ini terbuka. Lanjutkan ke pengujian chat. |
+| `Address already in use` | Uji server yang sudah aktif. Jika ingin memperbaruinya, hentikan proses lama dengan Ctrl+C di sesi asal. |
+| `Tentukan satu folder instalasi lama` | Pilih folder yang berisi `.env.termux` dan `webhook_xeno.py`, lalu gunakan perintah update di bawah. |
+| `No such file or directory` | Periksa nama folder dan file yang hilang. Jika hanya `text_failover.py` atau `start_termux.sh` belum ada, jalankan update. |
+| `ModuleNotFoundError` untuk Flask atau Requests | Dari folder proyek jalankan `python -m pip install -r requirements.txt` lalu mulai lagi. |
+| `curl: command not found` atau `python: command not found` | Jalankan `pkg install curl python coreutils` lalu ulangi. |
+| `package.zip: OK` | Unduhan lolos verifikasi. Tunggu prompt konfigurasi atau pesan berikutnya. |
+| `Provider : gemini` | Ini normal saat Groq menjadi cadangan. Uji dengan chat teks. |
+
+### Update backend yang sudah terpasang
+
+1. Di sesi backend, tekan Ctrl+C **hanya jika backend masih berjalan**. Biarkan sesi WhatsApp yang sudah terhubung tetap berjalan.
+2. Masuk ke folder yang benar seperti langkah sebelumnya. Perintah berikut memilih folder aktif secara eksplisit dan berhenti jika dua file prasyarat belum ada.
+
+```bash
+if [ -f .env.termux ] && [ -f webhook_xeno.py ]; then
+  export XENO_DIR="$PWD"
+  curl -fLsS https://github.com/PutraBenaya/Project-XenoAi/releases/download/v1.9.3/termux-update.sh -o ~/termux-update.sh && bash ~/termux-update.sh
+else
+  echo "Periksa folder proyek dan file .env.termux"
+fi
+```
+
+3. Jika muncul permintaan kunci Groq, tempel kunci di Termux lalu tekan Enter. Karakter memang disembunyikan. Enter tanpa kunci mempertahankan konfigurasi sebelumnya. Kunci di VM tidak tersalin ke HP. Saat failover aktif, Groq dapat memproses riwayat, memori dan konteks chat.
+4. Saat diminta model Groq, ketik `openai/gpt-oss-120b` jika tersedia di akunmu. Menekan Enter memilih model Llama bawaan paket lama. Jika prompt kunci tidak muncul, pastikan ada satu baris aktif `XENO_AI_PROVIDER=gemini` di `.env.termux`. Pertahankan kunci dan model Gemini di variabel utama.
+5. Skrip menyimpan cadangan privat di sebelah folder proyek dan menjalankan backend di sesi ini. Untuk menyalakannya lagi setelah ditutup, cukup masuk ke folder proyek dan jalankan `bash start_termux.sh`. Tidak perlu mengunduh ulang.
+
+### Uji chat dan WhatsApp
+
+Buka http://127.0.0.1:5000 di HP lalu kirim “Jelaskan fotosintesis dalam satu kalimat.” Pertanyaan jam dapat dijawab tanpa memanggil model. Jika muncul `AI provider=gemini` dengan `status=200`, jalur utama berfungsi. Baris `AI provider=groq` dengan `status=200` menunjukkan Groq benar-benar menjawab saat failover. Berhasil memakai Gemini saja belum membuktikan kunci Groq valid.
+
+Jika web menjawab dan WhatsApp diam, cek sesi kedua. Paket update hanya memuat backend. Untuk instalasi yang sudah memiliki bridge beserta dependensinya, buka sesi Termux baru dan masuk ke folder yang berisi `XenoAi.js` serta sesi WhatsApp lama. Jalankan ini hanya jika bridge belum aktif.
+
+```bash
+cd ~/XenoverseAI && node XenoAi.js
+```
+
+Sesuaikan nama folder. Tunggu `Xeno berhasil terhubung ke WhatsApp!`. Jangan menjalankan salinan kedua dari sesi yang sama. Jika QR muncul, pastikan folder sesi sudah benar sebelum menautkan ulang. Jangan menghapus `auth_info`. Bridge memakai port 5000. Jika sebelumnya memakai konfigurasi token bridge, pertahankan cara menjalankan bridge dengan token yang sama.
+
+### Instalasi baru untuk web
+
+Jika belum ada salinan proyek, jalankan langkah ini di folder baru. Jika sudah ada folder dengan nama tersebut, periksa dulu isinya. Hindari menimpa konfigurasi lama.
+
+```bash
+pkg install git python curl coreutils nano
+git clone https://github.com/PutraBenaya/Project-XenoAi.git ~/XenoverseAI
+cd ~/XenoverseAI && python -m pip install -r requirements.txt
+cp -n .env.termux.example .env.termux
+chmod 600 .env.termux
+nano .env.termux
+```
+
+Isi `XENO_AI_API_KEY` dengan kunci Gemini milikmu. Untuk cadangan, isi `XENO_GROQ_API_KEY` dengan kunci terpisah, pilih `XENO_GROQ_MODEL=openai/gpt-oss-120b` dan set `XENO_FALLBACK_ENABLED=true`. Simpan dengan Ctrl+O, Enter, lalu Ctrl+X. Jalankan `bash start_termux.sh`. Instalasi web ini belum menyiapkan WhatsApp.
+
+Jika masih gagal, catat baris error terakhir. Jangan bagikan isi `.env.termux`, API key, QR, atau riwayat chat.
 
 ## Konfigurasi
 

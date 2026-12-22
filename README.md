@@ -55,7 +55,7 @@ Gemini tetap menjadi pilihan pertama. Aktifkan hanya jika kamu setuju Groq mempr
 ```dotenv
 XENO_AI_PROVIDER=gemini
 XENO_FALLBACK_ENABLED=true
-XENO_GROQ_MODEL=llama-3.3-70b-versatile
+XENO_GROQ_MODEL=openai/gpt-oss-120b
 XENO_GROQ_API_KEY=
 ```
 
@@ -65,13 +65,9 @@ XENO_GROQ_API_KEY=
 
 ### Update instalasi Termux yang sudah ada
 
-Hentikan backend dengan Ctrl+C. Biarkan sesi WhatsApp berjalan. Di sesi backend jalankan:
+[Panduan Termux langkah demi langkah](XENOAI.md#menjalankan-di-hp-android-termux-tanpa-menyalakan-laptop)
 
-```bash
-curl -fLsS https://github.com/PutraBenaya/Project-XenoAi/releases/download/v1.9.3/termux-update.sh -o ~/termux-update.sh && bash ~/termux-update.sh
-```
-
-Masukkan kunci Groq saat diminta atau tekan Enter untuk mempertahankan konfigurasi lama. Skrip memeriksa SHA-256 paket, mencadangkan file di samping folder instalasi, lalu menjalankan backend. Instalasi harus sudah memiliki `.env.termux` dan `webhook_xeno.py`. Untuk lokasi khusus, jalankan `export XENO_DIR=~/nama_folder` lebih dahulu. Simpan cadangan secara privat karena berisi konfigurasi. Sesi WhatsApp dan memori tidak ditimpa.
+Jika kembali ke tanda `$`, periksa folder instalasi dan jalankan `bash start_termux.sh` dari folder tersebut agar pesan error terlihat. Perintah update hanya memperbarui backend yang sudah punya `.env.termux` dan `webhook_xeno.py`. Konfigurasi VM terpisah dari HP. Untuk memakai Groq, masukkan kunci di HP dan pilih `openai/gpt-oss-120b` jika tersedia. Bridge WhatsApp dijalankan terpisah.
 
 ## Fitur Utama (V1.9.3)
 
@@ -169,25 +165,7 @@ Buka `http://127.0.0.1:5000` di browser PC.
 
 ### 3. Mode HP Android (Termux, tanpa menyalakan laptop)
 
-```bash
-pkg update && pkg upgrade -y
-pkg install python nodejs unzip nano
-pip install -r requirements.txt
-npm install --omit=optional
-
-cp .env.termux.example .env.termux
-nano .env.termux   # isi XENO_AI_PROVIDER & XENO_AI_API_KEY
-
-# Sesi 1 - Server AI & Web UI
-bash start_termux.sh
-
-# Sesi 2 - WhatsApp Bridge (opsional)
-node XenoAi.js
-```
-
-Buka `http://127.0.0.1:5000` di Chrome HP. Untuk detail lengkap konfigurasi dan akses dari perangkat lain, lihat [XENOAI.md](XENOAI.md).
-
----
+[Panduan Termux langkah demi langkah](XENOAI.md#menjalankan-di-hp-android-termux-tanpa-menyalakan-laptop) mencakup instalasi web, update, cara menyalakan kembali, pengecekan Groq, dan sesi WhatsApp yang sudah terpasang.
 
 ## Pengujian
 
