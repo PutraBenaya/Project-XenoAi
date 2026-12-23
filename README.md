@@ -165,6 +165,8 @@ Buka `http://127.0.0.1:5000` di browser PC.
 
 ### 3. Mode HP Android (Termux, tanpa menyalakan laptop)
 
+**[VoIP WhatsApp untuk Termux ARM64](XENOAI.md#voip-whatsapp-di-termux-arm64)** tersedia sebagai [paket tambahan V1.9.3](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.3-termux-voip). Peluncur menjalankan backend Gemini dan WhatsApp dalam satu sesi. Hentikan kedua sesi lama sebelum pemasangan.
+
 [Panduan Termux langkah demi langkah](XENOAI.md#menjalankan-di-hp-android-termux-tanpa-menyalakan-laptop) mencakup instalasi web, update, cara menyalakan kembali, pengecekan Groq, dan sesi WhatsApp yang sudah terpasang.
 
 ## Pengujian

@@ -184,6 +184,34 @@ Isi `XENO_AI_API_KEY` dengan kunci Gemini milikmu. Untuk cadangan, isi `XENO_GRO
 
 Jika masih gagal, catat baris error terakhir. Jangan bagikan isi `.env.termux`, API key, QR, atau riwayat chat.
 
+## VoIP WhatsApp di Termux ARM64
+
+Paket tambahan untuk backend XenoverseAI V1.9.3. Satu sesi menjalankan backend dan satu bridge WhatsApp. Bot otomatis menjawab satu panggilan suara pribadi pada satu waktu. Panggilan video dan grup diabaikan. Audio penelepon dikirim ke Gemini untuk ditanggapi. Groq hanya menjadi cadangan chat teks.
+
+### Pemasangan pertama
+
+1. Siapkan instalasi V1.9.3 di penyimpanan privat Termux dengan `.env.termux`, `webhook_xeno.py`, `text_failover.py`, dan `start_termux.sh`. Pilih `XENO_AI_PROVIDER=gemini`, isi kunci Gemini untuk akses audio dan TTS, dan gunakan port 5000. Pastikan folder itu juga berisi `auth_info` jika ingin memakai sesi WhatsApp lama.
+2. Tekan Ctrl+C di kedua sesi Termux lama (Python dan Node). Hindari dua bridge aktif untuk akun yang sama, termasuk pada VM.
+3. Jalankan perintah berikut di Termux. Jika ada beberapa instalasi, masuk ke folder yang benar lebih dahulu. Installer memerlukan internet dan memasang Node.js LTS, npm, FFmpeg serta dependensi bridge yang belum tersedia.
+
+```bash
+curl -fsSL https://github.com/PutraBenaya/Project-XenoAi/releases/download/v1.9.3-termux-voip/install-voip.sh -o ~/install-voip.sh && bash ~/install-voip.sh
+```
+
+4. Periksa nama folder. Installer memverifikasi SHA-256 paket dan menguji audio dengan panggilan simulasi. HTTP 400 pada tes awal memang diharapkan karena pemeriksaan mengirim audio tidak valid. Tunggu sampai tes lulus dan muncul `Xeno berhasil terhubung ke WhatsApp!`. Jika QR muncul, pastikan lokasinya benar sebelum menautkan perangkat. Jangan kirim QR atau kunci ke chat.
+5. Telepon dari nomor lain lewat panggilan suara WhatsApp pribadi. Setelah sapaan, ucapkan satu pertanyaan singkat lalu beri jeda. Tes simulasi tidak memeriksa kuota Gemini atau koneksi media WhatsApp yang sebenarnya.
+
+### Menyalakan kembali
+
+Dari folder proyek, jalankan `bash .xeno-voip/start.sh`. Biarkan sesi terbuka. Gunakan Ctrl+C untuk menghentikan keduanya. Peluncur membuat token bridge sementara dan memakai konfigurasi, memori, serta sesi WhatsApp lokal. File bridge tambahan berada di `.xeno-voip`. Instalasi ulang menyimpan versi sebelumnya dalam folder `.voip-backup-*`.
+
+### Jika gagal
+
+- `Port 5000 dipakai` berarti backend lama masih berjalan. Hentikan di sesi asal.
+- `Cannot find module` atau kegagalan `node-datachannel` perlu diperiksa dengan `node -p "process.platform + ' ' + process.arch"`. Paket ini menargetkan `android arm64`. Gunakan Node.js LTS terbaru dan sertakan dependensi opsional.
+- Untuk menguji ulang tanpa membuka WhatsApp, hentikan kedua layanan lalu jalankan `bash .xeno-voip/start.sh --check` dari folder proyek.
+- Untuk kembali ke mode lama, hentikan peluncur lalu jalankan perintah lama di sesi masing-masing. Jangan hapus `auth_info`.
+
 ## Konfigurasi
 
 - `XENO_AI_PROVIDER`: `ollama` (default PC), `gemini`, atau `openai_compat`.

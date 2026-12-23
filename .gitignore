@@ -18,3 +18,8 @@ XenoMemory.json
 # Audio referensi TTS & paket arsip sementara
 *.wav
 *.zip
+
+# Termux VoIP runtime
+.xeno-voip/
+.voip-backup-*/
+.voip-stage-*/
