@@ -118,11 +118,11 @@ async function talk(call, requestAudio) {
     }
 }
 
-function setupVoiceCalls(socket, requestAudio, excludedChats) {
+function setupVoiceCalls(socket, requestAudio, excludedChats, active = () => true) {
     const manager = createCallManager(socket);
     manager.on("error", error => console.warn("Gangguan panggilan WhatsApp:", error.name));
     manager.on("incoming", async offer => {
-        if (offer.isGroup || offer.isVideo || callInProgress ||
+        if (!active() || offer.isGroup || offer.isVideo || callInProgress ||
             excludedChats.includes(offer.caller) || excludedChats.includes(offer.callerPn)) return;
 
         callInProgress = true;

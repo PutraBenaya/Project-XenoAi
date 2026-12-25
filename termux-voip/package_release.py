@@ -1,10 +1,13 @@
-"""Create a reproducible bridge-only archive. Run from the repository root."""
+"""Create a reproducible Termux archive. Run from the repository root."""
 import hashlib
 from pathlib import Path
 import zipfile
 
-archive = Path("../xeno-voip-193.zip")
-files = ["XenoAi.js", "whatsapp_calls.js", "family_nickname.js", "group_mentions.js",
+archive = Path("../xeno-1931.zip")
+files = ["XenoAi.js", "failover.js", "termux-voip/pair.py", "webhook_xeno.py",
+         "text_failover.py", "guest_topics.py", "link_analyzer.py", "requirements.txt",
+         ".env.termux.example", "start_termux.sh", "update_termux.py", "static/index.html",
+         "static/icon.svg", "static/service-worker.js", "static/manifest.webmanifest", "whatsapp_calls.js", "family_nickname.js", "group_mentions.js",
          "package.json", "package-lock.json", "tests/test_whatsapp_calls.js",
          "termux-voip/start.sh", "termux-voip/supervise.py"]
 with zipfile.ZipFile(archive, "w") as z:

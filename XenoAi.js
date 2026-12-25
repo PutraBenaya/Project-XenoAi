@@ -116,6 +116,7 @@ function sendToPython(data, { path = "/message", signal } = {}) {
         });
 
 
+        req.setTimeout(120000, () => req.destroy(new Error("Backend timeout")));
         req.write(body);
 
         req.end();
@@ -222,6 +223,19 @@ function writeQrPng(qrText, outPath) {
 // START XENO
 // ==========================================
 
+const gate = require("./failover").createGate();
+let reconnects = 0;
+let retryTimer;
+function reconnect() {
+    if (retryTimer) return;
+    const delay = Math.min(60000, 3000 * 2 ** Math.min(5, reconnects++));
+    console.log("WhatsApp reconnect dalam", delay / 1000, "detik");
+    retryTimer = setTimeout(() => {
+        retryTimer = null;
+        startXeno().catch(reconnect);
+    }, delay);
+}
+
 async function startXeno() {
 
     // ==========================================
@@ -249,9 +263,15 @@ async function startXeno() {
         auth: state,
         version
     });
+    let closed = false;
+    const active = () => !closed && gate.active();
+    const send = (...args) => {
+        if (!active()) throw new Error("Standby");
+        return sock.sendMessage(...args);
+    };
     const quotedSearches = new Map();
     const calls = bridgeToken ? setupVoiceCalls(sock, (data, signal) =>
-        sendToPython(data, { path: "/call-audio", signal }), EXCLUDED_CHATS
+        sendToPython(data, { path: "/call-audio", signal }), EXCLUDED_CHATS, active
     ) : null;
 
 
@@ -303,7 +323,10 @@ async function startXeno() {
             // BERHASIL TERHUBUNG
             // ==================================
 
+            if (closed) return;
             if (connection === "open") {
+                reconnects = 0;
+                gate.online(sock.user?.id, (jid, body) => sock.sendMessage(jid, body));
                 const lidMapping = sock.signalRepository?.lidMapping;
                 if (familyNicknameConfig.phones.size && lidMapping?.getLIDsForPNs) {
                     const phoneJids = Array.from(familyNicknameConfig.phones, phone => phone + "@s.whatsapp.net");
@@ -329,6 +352,8 @@ async function startXeno() {
             // ==================================
 
             if (connection === "close") {
+                closed = true;
+                gate.offline();
                 void calls?.destroy().catch(error => console.warn("Penutupan panggilan gagal:", error.name));
 
                 const statusCode =
@@ -346,12 +371,7 @@ async function startXeno() {
 
                 if (shouldReconnect) {
 
-                    console.log(
-                        "Mencoba terhubung kembali dalam 3 detik..."
-                    );
-
-                    setTimeout(startXeno, 3000);
-
+                    reconnect();
                 } else {
 
                     console.log(
@@ -381,7 +401,7 @@ async function startXeno() {
             // ABAIKAN PESAN KOSONG
             // ======================================
 
-            if (!message?.message || !message.key?.remoteJid) {
+            if (!active() || !message?.message || !message.key?.remoteJid) {
                 continue;
             }
 
@@ -498,7 +518,7 @@ async function startXeno() {
                     );
 
                     if (imgBuffer.length > MAX_WA_IMAGE_BYTES) {
-                        await sock.sendMessage(from, {
+                        await send(from, {
                             text: "Ukuran gambar terlalu besar (maksimal 6 MB)."
                         });
                         continue;
@@ -513,7 +533,7 @@ async function startXeno() {
                         "Gagal mengunduh gambar WhatsApp:",
                         imgErr.message
                     );
-                    await sock.sendMessage(from, {
+                    await send(from, {
                         text: "Maaf, XenoverseAI gagal mengunduh gambar tersebut."
                     });
                     continue;
@@ -533,7 +553,7 @@ async function startXeno() {
                     result = { error: "Gagal mengunduh " + clipKind + ". Coba kirim ulang." };
                 }
                 if (result.error) {
-                    await sock.sendMessage(from, { text: result.error }, isGroup ? { quoted: message } : undefined);
+                    await send(from, { text: result.error }, isGroup ? { quoted: message } : undefined);
                     continue;
                 }
                 clip = result.clip;
@@ -586,7 +606,7 @@ async function startXeno() {
 
             try {
                 if (isGroup && /^[\s,.;:!?-]*$/u.test(text) && !hasMedia) {
-                    await sock.sendMessage(from, { text: "Aku di sini. Ada yang bisa kubantu?" }, { quoted: message });
+                    await send(from, { text: "Aku di sini. Ada yang bisa kubantu?" }, { quoted: message });
                     continue;
                 }
 
@@ -601,7 +621,7 @@ async function startXeno() {
                 const nicknameReply = nickname?.correction ||
                     (!nickname?.text && !hasMedia ? nickname?.greeting : null);
                 if (nicknameReply) {
-                    await sock.sendMessage(from, { text: nicknameReply });
+                    await send(from, { text: nicknameReply });
                     continue;
                 }
 
@@ -663,7 +683,7 @@ async function startXeno() {
                     if (media?.kind === "voice" && media.data) {
                         const bytes = Buffer.from(media.data, "base64");
                         try {
-                            sent = await sock.sendMessage(from, {
+                            sent = await send(from, {
                                 audio: bytes, mimetype: media.mime_type, ptt: true
                             }, options);
                         } catch (error) {
@@ -671,7 +691,7 @@ async function startXeno() {
                         }
                     }
                     if (!sent) {
-                        sent = await sock.sendMessage(from, { text: result.reply }, options);
+                        sent = await send(from, { text: result.reply }, options);
                     }
                     if (isGroup && result.search_query && sent?.key?.id) {
                         quotedSearches.set(from + "/" + sent.key.id, result.search_query);
@@ -704,4 +724,4 @@ async function startXeno() {
 // MENJALANKAN XENO
 // ==========================================
 
-startXeno();
+startXeno().catch(reconnect);

@@ -20,7 +20,8 @@ import sys
 import tempfile
 import threading
 import wave
-from urllib.parse import urlsplit
+import time
+from urllib.parse import urlsplit, quote_plus
 
 from guest_topics import GuestTopics, canonical_guest_id, is_direct_whatsapp_id
 from link_analyzer import analyze_links_in_text
@@ -275,6 +276,32 @@ def search_web(query):
 
 
 def search_with_sources(query):
+    summary, links = _tavily_results(query)
+    if links or not query.strip():
+        return summary, links
+    # Use public encyclopedia results when the phone has no Tavily configuration.
+    try:
+        result = requests.get("https://id.wikipedia.org/w/api.php", params={
+            "action": "query", "list": "search", "srsearch": query[:300],
+            "srlimit": 3, "srnamespace": 0, "format": "json",
+        }, headers={"User-Agent": "XenoverseAI/1.9.3.1 (https://github.com/PutraBenaya/Project-XenoAi)"},
+            timeout=8)
+        result.raise_for_status()
+        excerpts = []
+        for item in result.json()["query"]["search"]:
+            url = f"https://id.wikipedia.org/?curid={int(item['pageid'])}"
+            if url not in links:
+                links.append(url)
+                excerpt = re.sub("<[^>]*>", "", item.get("snippet", ""))[:400]
+                excerpts.append(f"{item['title']} — {excerpt} ({url})")
+        if links:
+            return "Wikipedia Indonesia (cuplikan, bukan data real-time): " + "\n".join(excerpts), links
+    except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError):
+        pass
+    return summary, []
+
+
+def _tavily_results(query):
     api_key = os.getenv("TAVILY_API_KEY")
 
     if not api_key:
@@ -1047,7 +1074,40 @@ VOICE_SAMPLE_REQUEST = re.compile(
 REPLY_URL = re.compile(r"(?:https?://|www\.)[^\s<>()\[\]]+", re.IGNORECASE)
 
 
+WEB_COMMAND = re.compile(
+    r"^(?:(?:coba|tolong|bantu|bisa|boleh|dong|please|can you|lu|lo|kamu|buat|gak|ga|nggak|kah|minta)\s+)*"
+    r"(?:(?:cari(?:kan|in)?|search|telusuri|googling|browsing|browse|google|web)\b"
+    r"|(?:cek|lihat|temukan|find|look up)\s+(?:di\s+)?(?:internet|web|google|online)\b)"
+    r"[\s,:-]*(?:(?:aku|saya|gue|gua|gw|dong|tau|tahu|info(?:rmasi)?|tentang|soal|"
+    r"(?:di|lewat|dari|via|on|the)\s+(?:internet|web|google)|online|for)\b[\s,:-]*)*",
+    re.I,
+)
+WEB_SUFFIX = re.compile(r"\s+(?:di|lewat|via|dari)\s+(?:internet|google|web)(?:\s+(?:ya|dong))?[.!?]*$", re.I)
+LINK_FOLLOWUP = re.compile(r"^(?:mana|minta|kasih|kirim|ada)\s+(?:link|tautan|sumber)(?:\s*nya)?[?!. ]*$", re.I)
+
+
+def explicit_search(text):
+    clean = MEMORY_ADDRESS.sub("", text.strip())
+    if re.search(r"\b(?:jangan|tanpa|gak usah|gausah|nggak usah|tidak perlu)\s+(?:cari|search|browsing|cek)", clean, re.I):
+        return None
+    if re.match(r"^(?:google (?:maps|drive|docs)|web (?:saya|aku|ini))\b", clean, re.I):
+        return None
+    match = WEB_COMMAND.match(clean)
+    if not match:
+        # Requests like "jelaskan relativitas, coba cari di internet".
+        suffix = re.search(r"[,; ]+(?:(?:tolong|coba)\s+)?(?:cari(?:kan|in)?|cek|search)\s+(?:di\s+)?(?:internet|web|google)(?:\s+(?:dong|ya))?[?.! ]*$", clean, re.I)
+        if suffix:
+            return clean[:suffix.start()].strip()[:500]
+    if not match:
+        return None
+    query = WEB_SUFFIX.sub("", clean[match.end():]).strip(" ,.:;?!-")
+    query = re.sub(r"^(?:link|tautan)(?:nya)?\s+(?:soal|tentang|untuk)\s+", "", query, flags=re.I)
+    return "" if query.lower() in {"itu", "tadi", "yang tadi", "yang itu"} else query[:500]
+
+
 def source_topic(text):
+    if LINK_FOLLOWUP.fullmatch(MEMORY_ADDRESS.sub("", text.strip())):
+        return ""
     current = LINK_REQUEST.sub(" ", text, count=1)
     current = SOURCE_REQUEST.sub(" ", current).strip(" ,.:;?!-")
     current = re.sub(r"^(?:soal|tentang|untuk)\s+", "", current, flags=re.IGNORECASE)
@@ -1061,11 +1121,17 @@ def source_query_for_message(text, previous_query, quoted_text, history):
     current = source_topic(text)
     if current:
         return current
-    if previous_query or quoted_text:
-        return previous_query or quoted_text[:500]
+    if previous_query:
+        return previous_query
     for turn in reversed(history[:-1]):
         if turn["role"] == "user":
             content = turn["content"]
+            previous = explicit_search(content)
+            if previous is not None:
+                topic = source_topic(previous)
+                if topic:
+                    return topic
+                continue
             topic = source_topic(content)
             if topic:
                 if LINK_REQUEST.match(content) or SOURCE_REQUEST.search(content):
@@ -1098,9 +1164,9 @@ def asks_for_time(text):
 
 
 def web_query_for_message(text, quoted_text, previous_query=""):
-    command, _, query = text.strip().partition(" ")
-    if command.casefold() in {"cari", "search", "web"}:
-        return query.strip()
+    query = explicit_search(text)
+    if query is not None:
+        return query
     if quoted_text and FRESHNESS_REQUEST.search(text):
         words = set(re.findall(r"[^\W_]+", text.casefold()))
         if words - FRESHNESS_FILLERS:
@@ -1678,7 +1744,55 @@ def _call_gemini(messages, model, images=None, video=None, audio=None, *, timeou
     return "".join(part.get("text", "") for part in parts).strip()
 
 
+_last_ai = {}
+_cpu_sample = None
+_cpu_lock = threading.Lock()
+
+
+def sample_cpu():
+    global _cpu_sample
+    with _cpu_lock, open("/proc/stat") as counters:
+        times = list(map(int, counters.readline().split()[1:9]))
+        current = (sum(times), times[3] + times[4])
+        previous, _cpu_sample = _cpu_sample, current
+        if previous and current[0] > previous[0]:
+            idle = (current[1] - previous[1]) / (current[0] - previous[0])
+            return round(100 * max(0, min(1, 1 - idle)), 1)
+        return None
+
+
+@app.get("/healthz")
+def health():
+    if request.remote_addr not in LOOPBACK_ADDRESSES:
+        return jsonify({"error": "local only"}), 403
+    info = {"service": "xeno", "version": "1.9.3.1", "ai": _last_ai,
+            "free_mb": shutil.disk_usage(BASE_DIR).free // 1048576}
+    try:
+        info["load_1m"] = round(os.getloadavg()[0], 2)
+        info["cpu_count"] = os.cpu_count()
+        with open("/proc/meminfo") as memory:
+            for line in memory:
+                if line.startswith("MemAvailable:"):
+                    info["available_ram_mb"] = int(line.split()[1]) // 1024
+        info["cpu_percent"] = sample_cpu()
+    except (AttributeError, OSError, ValueError, IndexError):
+        pass
+    return jsonify(info)
+
+
 def generate_ai_reply(messages, images=None, video=None, audio=None):
+    global _last_ai
+    start = time.monotonic()
+    ok = False
+    try:
+        reply = _generate_ai_reply(messages, images, video, audio)
+        ok = True
+        return reply
+    finally:
+        _last_ai = {"ok": ok, "latency_ms": int((time.monotonic() - start) * 1000)}
+
+
+def _generate_ai_reply(messages, images=None, video=None, audio=None):
     provider = get_ai_provider()
     model = get_active_model_name(provider)
 
@@ -1886,7 +2000,8 @@ def message():
     if verified_whatsapp and not (images or video or audio) and IMAGE_REQUEST.match(text):
         return jsonify({"reply": "Fitur buat gambar sedang ditunda."})
 
-    links_only = bool(LINK_REQUEST.match(effective_text))
+    links_only = bool(LINK_REQUEST.match(effective_text) or LINK_FOLLOWUP.fullmatch(
+        MEMORY_ADDRESS.sub("", effective_text.strip())))
     wants_sources = links_only or bool(SOURCE_REQUEST.search(text))
     wants_voice = verified_whatsapp and (audio is not None or VOICE_REQUEST.search(text))
 
@@ -2097,8 +2212,10 @@ ATURAN PENGGUNAAN HASIL LINK:
         if verified_group and quoted_text and isinstance(previous_query, str) else ""
     )
     sources = []
-    if wants_sources:
-        query = source_query_for_message(text, previous_query, quoted_text, history_snapshot)
+    requested = explicit_search(text)
+    if wants_sources or requested is not None:
+        topic = requested if requested is not None and not links_only else text
+        query = source_query_for_message(topic, previous_query, quoted_text, history_snapshot)
         if not query:
             return jsonify({"reply": "Kamu mau link sumber untuk topik apa?"})
     elif clock_only:
@@ -2109,10 +2226,8 @@ ATURAN PENGGUNAAN HASIL LINK:
         print("\n=== TAVILY WEB SEARCH ===")
         print("Panjang kueri:", len(query))
 
-        if wants_sources:
-            web_result, sources = search_with_sources(query)
-        else:
-            web_result = search_web(query)
+        wants_sources = True
+        web_result, sources = search_with_sources(query)
         print("Panjang hasil Tavily:", len(web_result))
         web_context = f"""
 HASIL PENCARIAN WEB UNTUK MENJAWAB USER:
@@ -2204,7 +2319,7 @@ ATURAN PENGGUNAAN HASIL:
     try:
         if clock_only:
             reply = f"Sekarang pukul {now:%H.%M} WIB."
-        elif links_only:
+        elif links_only or (wants_sources and not sources):
             reply = ""
         elif wants_voice and not (images or video or audio) and VOICE_SAMPLE_REQUEST.fullmatch(effective_text):
             reply = "Halo, ini voice note dari XenoverseAI. Ada yang bisa kubantu?"
@@ -2224,10 +2339,14 @@ ATURAN PENGGUNAAN HASIL:
         reply = remove_emoji(reply)
         if wants_sources:
             reply = REPLY_URL.sub("", reply).strip()
+            reply = re.sub(r"(?im)^\s*(?:\*\*)?(?:sumber|sources?)(?:\*\*)?:\s*[-* ]*$", "", reply).strip()
+            if re.match(r"^(?:search|cari|web)\s+", reply, re.I) and "\n" not in reply:
+                reply = ""
             if sources:
                 source_reply = "Sumber:\n" + "\n".join(f"- {url}" for url in sources)
             else:
-                source_reply = "Aku belum menemukan tautan sumber yang bisa kubagikan."
+                source_reply = ("Aku belum bisa memverifikasi hasil web. Coba pencarian manual ini:\n"
+                                + "https://duckduckgo.com/?q=" + quote_plus(query))
             reply = f"{reply}\n\n{source_reply}" if reply else source_reply
 
         # ----------------------------------

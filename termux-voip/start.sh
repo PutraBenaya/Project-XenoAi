@@ -18,4 +18,8 @@ if [[ "${XENO_PORT:-5000}" != 5000 ]]; then
 fi
 export XENO_WA_BRIDGE_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(32))')"
 [[ -n "$XENO_WA_BRIDGE_TOKEN" ]] || exit 1
+if [[ "${1:-}" != --check && "${XENO_ROLE:-}" == phone && -z "${XENO_PAIR_KEY:-}" ]]; then
+  echo "Kode pasangan belum tersedia."
+  exit 1
+fi
 exec python "$bridge/supervise.py" "$@"

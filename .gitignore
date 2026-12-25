@@ -23,3 +23,7 @@ XenoMemory.json
 .xeno-voip/
 .voip-backup-*/
 .voip-stage-*/
+
+.xeno-paired
+.xeno-pair*
+.xeno-backup-*/

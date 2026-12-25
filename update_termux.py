@@ -32,7 +32,7 @@ def configure(env):
         return env
     if not re.fullmatch(r"gsk_[A-Za-z0-9_-]+", key):
         raise SystemExit("Format kunci Groq tidak dikenali. File belum diubah.")
-    model = input("Model Groq [llama-3.3-70b-versatile] ").strip() or "llama-3.3-70b-versatile"
+    model = input("Model Groq [openai/gpt-oss-120b] ").strip() or "openai/gpt-oss-120b"
     if not re.fullmatch(r"[a-zA-Z0-9./:_-]+", model):
         raise SystemExit("ID model tidak valid.")
     env = re.sub(r"(?m)^[ \t]*(?:export[ \t]+)?XENO_(?:FALLBACK_ENABLED|GROQ_MODEL|GROQ_API_KEY)=.*\n?", "", env)
@@ -75,7 +75,7 @@ def install(target, env):
 if __name__ == "__main__":
     os.umask(0o077)
     target = find_install()
-    print("Update backend XenoverseAI V1.9.3 di", target)
+    print("Update backend XenoverseAI V1.9.3.1 di", target)
     install(target, configure((target / ".env.termux").read_text()))
     os.chdir(target)
     os.execlp("bash", "bash", "start_termux.sh")

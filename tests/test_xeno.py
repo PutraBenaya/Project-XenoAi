@@ -257,7 +257,7 @@ class XenoTestCase(unittest.TestCase):
         mock_resp.json.return_value = {"message": {"content": "Siap bro 😎"}}
         mock_resp.raise_for_status.return_value = None
 
-        with patch.object(xeno, "search_web", return_value="Judul: Cuaca\nIsi: Cerah\nSumber: https://example.com") as mock_search, \
+        with patch.object(xeno, "search_with_sources", return_value=("Cuaca cerah", ["https://example.com"])) as mock_search, \
              patch.object(xeno.requests, "post", return_value=mock_resp) as mock_post:
             res = self.client.post(
                 "/message",
@@ -265,7 +265,7 @@ class XenoTestCase(unittest.TestCase):
                 environ_base={"REMOTE_ADDR": "127.0.0.1"},
             )
             self.assertEqual(res.status_code, 200)
-            self.assertEqual(res.get_json()["reply"], "Siap bro")
+            self.assertEqual(res.get_json()["reply"], "Siap bro\n\nSumber:\n- https://example.com")
             mock_search.assert_called_once_with("cuaca jakarta")
             mock_post.assert_called_once()
             sent_messages = mock_post.call_args.kwargs["json"]["messages"]
@@ -691,7 +691,7 @@ class XenoTestCase(unittest.TestCase):
         self.assertEqual(xeno.web_query_for_message("ada update terbaru?", "isi lama"), "")
         with (
             patch.object(xeno, "WA_BRIDGE_TOKEN", "test-bridge-token"),
-            patch.object(xeno, "search_web", return_value="Sumber: https://example.com") as search,
+            patch.object(xeno, "search_with_sources", return_value=("Hasil", ["https://example.com"])) as search,
             patch.object(xeno, "generate_ai_reply", return_value="Ada pembaruan."),
         ):
             response = self.client.post("/message", headers={"X-Xeno-Bridge-Token": "test-bridge-token"}, json={
@@ -801,6 +801,40 @@ class XenoTestCase(unittest.TestCase):
             self.assertEqual([call.args for call in search.call_args_list], [("pembahasan teori relativitas",)] * 3)
             reply.assert_not_called()
 
+    def test_web_commands_always_attach_only_result_links(self):
+        with (
+            patch.object(xeno, "search_with_sources", return_value=("Hasil", ["https://example.org/a"])) as search,
+            patch.object(xeno, "generate_ai_reply", return_value="search topik https://fake.example"),
+        ):
+            for command in ["Halo XenoverseAI, coba cariin gua di internet tentang fisika",
+                            "tolong cari tahu fisika di Google", "cek di internet fisika",
+                            "search for fisika", "mana linknya?"]:
+                result = self.client.post("/message", json={"from": xeno.WEB_SENDER_ID, "text": command})
+                self.assertEqual(result.json["reply"], "Sumber:\n- https://example.org/a")
+                search.assert_called_with("fisika")
+        self.assertIsNone(xeno.explicit_search("jangan cari di internet"))
+        self.assertIsNone(xeno.explicit_search("aku cari kerja"))
+
+    def test_web_empty_does_not_fake_a_source(self):
+        with patch.object(xeno, "search_with_sources", return_value=("gagal", [])), \
+             patch.object(xeno, "generate_ai_reply") as ai:
+            result = self.client.post("/message", json={"from": xeno.WEB_SENDER_ID, "text": "cari teori relativitas"})
+            self.assertIn("pencarian manual", result.json["reply"])
+            self.assertIn("teori+relativitas", result.json["reply"])
+            ai.assert_not_called()
+
+    def test_search_without_tavily(self):
+        with patch.dict(os.environ, {"TAVILY_API_KEY": ""}), patch.object(xeno.requests, "get") as get:
+            get.return_value.json.return_value = {"query": {"search": [
+                {"title":"Fisika", "pageid": 123, "snippet": "<b>Ilmu</b> alam"}]}}
+            summary, urls = xeno.search_with_sources("fisika")
+            self.assertEqual(urls, ["https://id.wikipedia.org/?curid=123"])
+            self.assertIn("Ilmu alam", summary)
+
+    def test_health_is_local(self):
+        self.assertEqual(self.client.get("/healthz").json["version"], "1.9.3.1")
+        self.assertEqual(self.client.get("/healthz", headers={"X-Xeno-Token": "secret-test-token"}, environ_base={"REMOTE_ADDR":"192.0.2.10"}).status_code, 403)
+
     def test_source_request_accepts_link_nya_in_an_article_search(self):
         with (
             patch.object(xeno, "generate_ai_reply", return_value="Ini artikelnya."),
@@ -810,7 +844,7 @@ class XenoTestCase(unittest.TestCase):
                 "from": xeno.WEB_SENDER_ID,
                 "text": "coba cari artikel tentang mie bahaya, sertakan link nya ya",
             }).json
-            search.assert_called_once_with("coba cari artikel tentang mie bahaya")
+            search.assert_called_once_with("artikel tentang mie bahaya")
             self.assertIn("https://example.org/artikel", result["reply"])
 
     def test_search_sources_ignores_urls_embedded_in_page_text(self):

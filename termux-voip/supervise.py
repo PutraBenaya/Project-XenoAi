@@ -16,7 +16,7 @@ URL = "http://127.0.0.1:5000/call-audio"
 
 def bridge_env():
     private = {"GEMINI_API_KEY", "TAVILY_API_KEY", "OPENAI_API_KEY", "GROQ_API_KEY"}
-    allowed = {"XENO_WA_BRIDGE_TOKEN", "XENO_FAMILY_NICKNAME_NUMBERS",
+    allowed = {"XENO_ROLE", "XENO_PAIR_KEY", "XENO_ALERT_JID", "XENO_WA_BRIDGE_TOKEN", "XENO_FAMILY_NICKNAME_NUMBERS",
                "XENO_FAMILY_NICKNAME_CORRECTION"}
     return {k: v for k, v in os.environ.items()
             if k not in private and (not k.startswith("XENO_") or k in allowed)}
@@ -64,9 +64,25 @@ def main():
                            cwd=BRIDGE, env=bridge_env(), check=True)
             return
         children.append(subprocess.Popen(["node", str(BRIDGE / "XenoAi.js")], env=bridge_env()))
-        while all(p.poll() is None for p in children):
-            time.sleep(1)
-        raise SystemExit("Salah satu layanan berhenti. Periksa error di atas.")
+        failures = 0
+        while True:
+            time.sleep(5)
+            try:
+                with requests.Session() as session:
+                    session.trust_env = False
+                    ok = session.get("http://127.0.0.1:5000/healthz",timeout=4).ok
+            except requests.RequestException:
+                ok = False
+            failures = 0 if ok else failures + 1
+            if failures >= 3 and children[0].poll() is None:
+                children[0].terminate()
+                failures = 0
+            for index, proc in enumerate(children):
+                if proc.poll() is None:
+                    continue
+                print("Memulai ulang", "WhatsApp" if index else "backend", flush=True)
+                time.sleep(5)
+                children[index] = subprocess.Popen(proc.args, env=bridge_env() if index else None)
     finally:
         for proc in reversed(children):
             if proc.poll() is None:

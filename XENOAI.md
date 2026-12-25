@@ -1,4 +1,4 @@
-# XenoverseAI V1.9.3
+# XenoverseAI V1.9.3.1
 
 XenoverseAI memakai Flask untuk backend dan menyediakan antarmuka WhatsApp serta Web PWA. Mode PC mendukung Ollama. Server VM dan Termux dapat memakai provider AI cloud. Data memory disimpan di `XenoMemory.json` pada mesin yang menjalankan backend.
 
@@ -99,6 +99,8 @@ Pada VM, atur `XENO_WA_BRIDGE_TOKEN` dengan nilai acak yang sama untuk backend d
 4. Untuk mengakses dari HP di jaringan Wi-Fi yang sama, buka `http://IP-PC:5000` dan berikan token `XENO_WEB_TOKEN` yang sama di browser HP.
 
 Jangan membuka port server langsung ke internet. Akses mikrofon dan pemasangan PWA dari perangkat lain memerlukan origin HTTPS yang dipercaya browser. Pada iPhone, tambahkan situs ke Home Screen melalui menu berbagi browser. Speech recognition bergantung pada dukungan browser dan bahasa perangkat.
+
+Untuk V1.9.3.1 dengan pasangan VM, ikuti [panduan failover dan pemasangan Termux](README.md#v1931--pemulihan-dan-failover-whatsapp). Petunjuk V1.9.3 berikut hanya untuk instalasi mandiri.
 
 ## Menjalankan di HP Android (Termux, tanpa menyalakan laptop)
 

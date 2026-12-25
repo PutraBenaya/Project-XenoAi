@@ -4,7 +4,7 @@
 
 **Asisten AI pribadi untuk WhatsApp dan Web PWA. XenoverseAI berjalan di server VM Ubuntu, PC Windows dengan Ollama, atau Android lewat Termux.**
 
-[![Version](https://img.shields.io/badge/Version-v1.9.3-blue?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.3)
+[![Version](https://img.shields.io/badge/Version-v1.9.3.1-blue?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.3.1)
 [![Next](https://img.shields.io/badge/Target-v2.0-purple?style=for-the-badge)](https://github.com/PutraBenaya/Project-XenoAi/releases)
 [![WhatsApp](https://img.shields.io/badge/WhatsApp-Baileys-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)](https://github.com/WhiskeySockets/Baileys)
 [![Backend](https://img.shields.io/badge/Backend-Python%20Flask-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://flask.palletsprojects.com/)
@@ -48,6 +48,29 @@ flowchart LR
 
 ---
 
+## V1.9.3.1 • Pemulihan dan failover WhatsApp
+
+**Termux menjadi pengatur.** VM menjadi penjawab utama dan HP mengambil alih ketika VM tidak dapat memperbarui izin. Gunakan dua sesi perangkat tertaut yang berbeda pada akun WhatsApp yang sama. Jangan salin folder `auth_info` antarperangkat. Memori dan riwayat tetap lokal. Panggilan berjalan dan pesan selama transisi tidak dipindahkan atau diputar ulang.
+
+1. Siapkan VM dengan layanan yang menjalankan backend serta bridge dari versi ini. Di lingkungan bridge VM, isi `XENO_ROLE=vm`, `XENO_PHONE_IP` dengan IPv4 Tailscale HP, dan `XENO_PAIR_KEY` berupa 32 karakter hex acak (16 byte). Simpan kunci di luar Git dengan izin privat. Mulai ulang kedua layanan. VM melayani secara mandiri hingga proses pemasangan pertama.
+2. Aktifkan Tailscale di HP dan host VM. Izinkan VM mengakses TCP 18791 HP melalui tailnet. Tidak perlu membuka port internet. Aktifkan kedua sesi WhatsApp saat pairing pertama.
+3. Di Termux ARM64, hentikan backend dan bridge lama dengan Ctrl+C. Dari folder instalasi yang berisi `.env.termux`, `webhook_xeno.py` dan `start_termux.sh`, jalankan perintah berikut. Pastikan Gemini tersedia untuk panggilan. Installer memeriksa hash ZIP, menyimpan cadangan lokal dan mempertahankan sesi, memori serta konfigurasi provider.
+
+```bash
+curl -fLsS https://github.com/PutraBenaya/Project-XenoAi/releases/download/v1.9.3.1/install-voip.sh -o ~/xeno1931.sh && bash ~/xeno1931.sh
+```
+
+4. Masukkan kode pasangan privat yang sama saat diminta. Nomor owner untuk notifikasi perpindahan bersifat opsional (format 628...). Isi kunci Tavily di HP bila tersedia. Tekan Enter untuk melewati isian opsional. Jangan mengirim kunci apa pun ke chat atau GitHub.
+5. Tunggu tulisan `Xeno role phone standby`. Status `pairing` berarti koneksi pertama belum berhasil. Periksa IP, tailnet, izin port, kode, versi VM dan kesamaan akun. `active` berarti HP sedang menjawab. Untuk menyalakan ulang dari folder proyek, gunakan `bash .xeno-voip/start.sh`. Jalankan hanya satu peluncur di setiap perangkat. Biarkan proses Termux dan Tailscale tetap hidup, termasuk saat layar terkunci.
+
+### Perilaku saat gangguan
+
+- Bridge memeriksa backend lokal dan memperbarui izin sekitar setiap 5 detik. VM berhenti menerima tugas baru jika izin berumur 18 detik. HP mengambil alih setelah sekitar 35 detik tanpa pembaruan. VM memperoleh prioritas kembali saat sehat. Waktu aktual bergantung pada jaringan dan penjadwalan Android.
+- Setelah pairing, bila Termux mati, VM juga berhenti membalas setelah izin habis untuk mengurangi risiko dua jawaban. Hidupkan kembali pengatur. Untuk mematikan failover permanen, hentikan kedua bridge, kembalikan VM ke mode solo dengan menghapus pengaturan pasangan dan penanda `.xeno-paired` di direktori kerja VM, lalu nyalakan hanya VM. Jangan menghapus penanda ketika HP aktif.
+- Pembaruan hanya membawa bukti autentikasi dan tantangan acak. Kunci dan isi chat tidak ditransfer melalui protokol ini. Hanya tawaran panggilan baru dan pesan masuk yang dipilih berdasarkan peran. Saat kehilangan izin di tengah pemrosesan, balasan dapat terlewat.
+- WhatsApp mencoba menyambung ulang dengan jeda 3 hingga 60 detik, kecuali sesi logout. Termux memulai ulang proses yang berhenti selama pengawasnya hidup. Pada VM Ubuntu, jalankan `vm-recovery.sh` melalui timer systemd sebagai salinan milik root untuk pemeriksaan backend, DNS dan sinkronisasi jam. Cek `curl http://127.0.0.1:5000/healthz` dari server untuk status lokal, latensi AI terakhir, ruang disk dan statistik CPU/RAM yang tersedia.
+- Contoh pencarian teks meliputi “Xeno, coba cariin di internet tentang relativitas”, “cek di Google harga emas”, dan “mana linknya?”. Bot melampirkan URL yang dikembalikan penyedia. Saat Tavily kosong atau gagal, kueri dapat dikirim ke Wikipedia Indonesia. Jika tidak ada hasil, tautan pencarian manual diberi label. Jangan gunakan data pribadi sebagai kueri.
+
 ## Cadangan chat teks V1.9.3
 
 Gemini tetap menjadi pilihan pertama. Aktifkan hanya jika kamu setuju Groq memproses konteks chat, termasuk pesan, riwayat, memori, kutipan dan hasil pencarian yang disertakan. Secara bawaan fitur ini mati. Tambahkan ke konfigurasi backend lokal dan mulai ulang backend. Gunakan kunci Groq terpisah dan [model yang tersedia](https://console.groq.com/docs/models).
@@ -63,13 +86,13 @@ XENO_GROQ_API_KEY=
 - Untuk 503, bot mencoba lagi sekali setelah satu detik atau mengikuti Retry-After jika waktu mencukupi. Jika tetap gagal, bot mencoba Groq sekali. Untuk timeout atau 429, bot langsung mencoba Groq. Setelah 429, bot menunggu 30 detik atau mengikuti Retry-After sebelum mencoba Gemini kembali. Jeda berlaku per proses dan dibagi semua chat teks.
 - Anggaran percobaan 45 detik. Setelah jeda, pesan berikutnya mencoba Gemini kembali. Status dan durasi percobaan tersedia di log backend. Kesalahan autentikasi, gambar, VN masuk, video, telepon, TTS dan provider lain tetap memakai alur semula.
 
-### Update instalasi Termux yang sudah ada
+### Update backend saja (arsip V1.9.3)
 
 [Panduan Termux langkah demi langkah](XENOAI.md#menjalankan-di-hp-android-termux-tanpa-menyalakan-laptop)
 
 Jika kembali ke tanda `$`, periksa folder instalasi dan jalankan `bash start_termux.sh` dari folder tersebut agar pesan error terlihat. Perintah update hanya memperbarui backend yang sudah punya `.env.termux` dan `webhook_xeno.py`. Konfigurasi VM terpisah dari HP. Untuk memakai Groq, masukkan kunci di HP dan pilih `openai/gpt-oss-120b` jika tersedia. Bridge WhatsApp dijalankan terpisah.
 
-## Fitur Utama (V1.9.3)
+## Fitur Utama (V1.9.3.1)
 
 | Komponen | Deskripsi |
 | :--- | :--- |
@@ -201,7 +224,8 @@ python -m unittest discover -s tests -v
 | **v1.9.2.4** | Released | Balasan voice note dan tautan sumber. Pembuatan gambar ditunda. | [`v1.9.2.4`](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.4) |
 | **v1.9.2.5** | Released | Panggilan suara pribadi melalui WhatsApp. | [Rilis panggilan suara](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.5-voice) |
 | **v1.9.2.5.1** | Released | Jawaban jam langsung dari server dalam WIB. Chat, VN, dan panggilan menerima waktu terbaru. | [Perbaikan waktu](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.2.5.1) |
-| **v1.9.3** | Latest | Failover chat Gemini ke Groq dan pembaruan backend Termux. | [Unduh V1.9.3](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.3) |
+| **v1.9.3** | Released | Failover chat Gemini ke Groq dan pembaruan backend Termux. | [Unduh V1.9.3](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.3) |
+| **v1.9.3.1** | Latest | Pemulihan, failover VM dan Termux serta tautan hasil pencarian. | [Rilis](https://github.com/PutraBenaya/Project-XenoAi/releases/tag/v1.9.3.1) |
 | **v2.0.0** | Next | Analisa video, penyempurnaan schema memory, parser bahasa lebih fleksibel, HTTPS tepercaya untuk HP, dan perluasan integrasi perangkat. | — |
 
 ### Roadmap Menuju V2.0
