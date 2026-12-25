@@ -144,8 +144,12 @@ class XenoTestCase(unittest.TestCase):
     # PC Command Handler
     # ------------------------------------------
 
+    def test_pc_commands_stay_disabled_on_linux(self):
+        with patch.object(xeno.os, "name", "posix"):
+            self.assertIn("hanya tersedia di Windows", xeno.handle_pc_command(xeno.OWNER_NUMBER, "buka Notepad"))
+
     def test_pc_command_owner_allowed_apps_only(self):
-        with patch.object(xeno.os, "startfile", create=True) as mock_startfile, \
+        with patch.object(xeno.os, "name", "nt"), patch.object(xeno.os, "startfile", create=True) as mock_startfile, \
              patch.object(xeno.subprocess, "Popen") as mock_popen, \
              patch.object(xeno.shutil, "which", return_value="C:\\VSCode\\code.cmd"):
 
