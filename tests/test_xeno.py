@@ -836,7 +836,7 @@ class XenoTestCase(unittest.TestCase):
             self.assertIn("Ilmu alam", summary)
 
     def test_health_is_local(self):
-        self.assertEqual(self.client.get("/healthz").json["version"], "1.9.3.1")
+        self.assertEqual(self.client.get("/healthz").json["version"], "1.9.3.2")
         self.assertEqual(self.client.get("/healthz", headers={"X-Xeno-Token": "secret-test-token"}, environ_base={"REMOTE_ADDR":"192.0.2.10"}).status_code, 403)
 
     def test_source_request_accepts_link_nya_in_an_article_search(self):

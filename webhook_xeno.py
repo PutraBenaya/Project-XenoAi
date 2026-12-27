@@ -284,7 +284,7 @@ def search_with_sources(query):
         result = requests.get("https://id.wikipedia.org/w/api.php", params={
             "action": "query", "list": "search", "srsearch": query[:300],
             "srlimit": 3, "srnamespace": 0, "format": "json",
-        }, headers={"User-Agent": "XenoverseAI/1.9.3.1 (https://github.com/PutraBenaya/Project-XenoAi)"},
+        }, headers={"User-Agent": "XenoverseAI/1.9.3.2 (https://github.com/PutraBenaya/Project-XenoAi)"},
             timeout=8)
         result.raise_for_status()
         excerpts = []
@@ -1761,11 +1761,42 @@ def sample_cpu():
         return None
 
 
+replica = None
+
+
+@app.after_request
+def record_context(response):
+    if replica and request.path == "/message":
+        with memory_lock, history_lock:
+            replica.capture(user_memory, conversation_history)
+    return response
+
+
+@app.post("/replica")
+def exchange_context():
+    if not is_verified_wa_bridge():
+        return jsonify(error="forbidden"), 403
+    data = request.get_json()
+    if "owner" in data:
+        verified = any(isinstance(jid, str) and is_direct_whatsapp_id(jid)
+                       and canonical_guest_id(jid, None) in (OWNER_NUMBER, OWNER_WHATSAPP_PN)
+                       for jid in data["owner"])
+        fallback = (AI_PROVIDER == "gemini" and os.getenv("XENO_FALLBACK_ENABLED", "").lower() == "true"
+                    and bool(os.getenv("XENO_GROQ_API_KEY") and os.getenv("XENO_GROQ_MODEL")))
+        return jsonify(owner=verified, provider=AI_PROVIDER, fallback=fallback, version="1.9.3.2")
+    if not replica:
+        return jsonify(error="not paired"), 409
+    with memory_lock, history_lock:
+        rows = replica.merge(data.get("rows", {}), user_memory, conversation_history,
+                             MAX_HISTORY, save_memory)
+    return jsonify(rows=rows)
+
+
 @app.get("/healthz")
 def health():
     if request.remote_addr not in LOOPBACK_ADDRESSES:
         return jsonify({"error": "local only"}), 403
-    info = {"service": "xeno", "version": "1.9.3.1", "ai": _last_ai,
+    info = {"service": "xeno", "version": "1.9.3.2", "ai": _last_ai,
             "free_mb": shutil.disk_usage(BASE_DIR).free // 1048576}
     try:
         info["load_1m"] = round(os.getloadavg()[0], 2)
@@ -2485,6 +2516,10 @@ if __name__ == "__main__":
         sys.stdout = _TeeStdout(sys.stdout)
 
     load_memory()
+    replica_role = os.getenv("XENO_REPLICA_ROLE") or os.getenv("XENO_ROLE")
+    if replica_role in ("phone", "vm"):
+        from unified_memory import Replica
+        replica = Replica(BASE_DIR, replica_role, user_memory, conversation_history)
 
     print("\n================================")
     print("       XENO PYTHON SERVER")
@@ -2495,14 +2530,14 @@ if __name__ == "__main__":
         print("Ollama   :", OLLAMA_URL)
     elif AI_PROVIDER == "openai_compat":
         print("Endpoint :", _normalize_openai_url(OPENAI_BASE_URL))
-    print("Port     :", XENO_PORT, "(bisa diakses dari jaringan)")
+    print("Port     :", XENO_PORT, os.getenv("XENO_BIND_HOST", "0.0.0.0"))
     print("Owner    :", OWNER_NUMBER)
     print("Memory   : Short-Term + Important")
     print("Token    :", "aktif" if WEB_TOKEN else "BELUM DISET (akses HP ditolak)")
     print("================================\n")
 
     app.run(
-        host="0.0.0.0",
+        host=os.getenv("XENO_BIND_HOST", "0.0.0.0"),
         port=XENO_PORT,
         debug=False
     )

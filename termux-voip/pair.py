@@ -15,7 +15,10 @@ def configure(old):
         raise SystemExit("Kode tidak valid. Gunakan kode pasangan dari laptop, bukan API key.")
     if existing and existing.group(1) != key:
         raise SystemExit("Kode lama berbeda. Periksa pengaturan VM sebelum mengganti pasangan.")
-    alert = input("Nomor WhatsApp owner untuk notifikasi perpindahan (628..., Enter lewati) ").strip()
+    previous = re.search(r"(?m)^XENO_ALERT_JID=(\d+)@s\.whatsapp\.net$",old)
+    alert = input("Nomor WhatsApp owner untuk notifikasi perpindahan (628..., Enter pertahankan) ").strip()
+    if not alert and previous:
+        alert = previous.group(1)
     if alert and not re.fullmatch(r"[1-9][0-9]{7,14}",alert):
         raise SystemExit("Nomor harus dalam format internasional tanpa +.")
     result = re.sub(r"(?m)^(?:export )?XENO_(?:ROLE|PAIR_KEY|ALERT_JID)=.*\n?", "", old)

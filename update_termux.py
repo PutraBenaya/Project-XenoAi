@@ -7,7 +7,7 @@ import shutil
 import tempfile
 
 SOURCE = Path(__file__).resolve().parent
-FILES = ["webhook_xeno.py", "text_failover.py", "guest_topics.py", "link_analyzer.py",
+FILES = ["unified_memory.py", "webhook_xeno.py", "text_failover.py", "guest_topics.py", "link_analyzer.py",
          "requirements.txt", ".env.termux.example", "start_termux.sh", "update_termux.py",
          "static/index.html", "static/icon.svg", "static/service-worker.js", "static/manifest.webmanifest"]
 
@@ -75,7 +75,7 @@ def install(target, env):
 if __name__ == "__main__":
     os.umask(0o077)
     target = find_install()
-    print("Update backend XenoverseAI V1.9.3.1 di", target)
+    print("Update backend XenoverseAI V1.9.3.2 di", target)
     install(target, configure((target / ".env.termux").read_text()))
     os.chdir(target)
     os.execlp("bash", "bash", "start_termux.sh")

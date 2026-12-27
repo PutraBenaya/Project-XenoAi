@@ -27,3 +27,7 @@ XenoMemory.json
 .xeno-paired
 .xeno-pair*
 .xeno-backup-*/
+
+.xeno-revisions.json
+.xeno-claims.json*
+.xeno-backups/

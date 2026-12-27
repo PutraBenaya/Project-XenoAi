@@ -5,6 +5,7 @@ const crypto = require("node:crypto");
 const net = require("node:net");
 const { performance } = require("node:perf_hooks");
 
+const {digest,makeReplica,seal,open} = require("./replica");
 const PORT = 18791;
 const VM_MS = 18000, PHONE_MS = 35000;
 const nonce = () => crypto.randomBytes(16).toString("hex");
@@ -52,7 +53,7 @@ class Lease {
     }
 }
 
-function coordinator(key, lease, account, allowed = ip => tailAddress(ip) || ip === "127.0.0.1") {
+function coordinator(key, lease, account, allowed = ip => tailAddress(ip) || ip === "127.0.0.1", replica) {
     const challenges = new Map();
     return http.createServer({requestTimeout: 5000, headersTimeout: 5000, maxHeaderSize: 2048}, (req,res) => {
         res.setHeader("Connection","close");
@@ -69,6 +70,22 @@ function coordinator(key, lease, account, allowed = ip => tailAddress(ip) || ip 
             return res.end(challenge + "." + sign(key,"ready/"+token+"/"+challenge));
         }
         const entry = challenges.get(id);
+        if (replica && req.url==="/sync" && entry && elapsed(entry.at)<8000) {
+            const context=token+"/"+entry.challenge;
+            if (!verify(key,"sync/"+context,proof)) return reject();
+            challenges.delete(id);
+            let body="";
+            req.setEncoding("utf8");
+            req.on("error",()=>res.destroy());
+            req.on("data",part=>{body+=part; if(body.length>8388608) req.destroy();});
+            req.on("end",async()=>{
+                try {
+                    const result=await replica.handle(open(key,"push/"+context,body));
+                    res.end(seal(key,"pull/"+context,result));
+                } catch { res.writeHead(503); res.end(); }
+            });
+            return;
+        }
         if (req.url !== "/lease" || !entry || elapsed(entry.at)>8000 ||
             !verify(key,"lease/"+token+"/"+entry.challenge,proof)) return reject();
         challenges.delete(id);
@@ -77,17 +94,17 @@ function coordinator(key, lease, account, allowed = ip => tailAddress(ip) || ip 
     });
 }
 
-function post(host, port, path, id, proof) {
+function post(host, port, path, id, proof, payload) {
     return new Promise((resolve,reject) => {
         const req = http.request({host,port,path,method:"POST",agent:false,
             headers:{"x-request":id,"x-proof":proof},signal:AbortSignal.timeout(3500)}, res=>{
             let body = "";
             res.on("error",reject);
-            res.on("data",chunk=>{ body+=chunk; if(body.length>160) res.destroy(new Error("oversized")); });
+            res.on("data",chunk=>{ body+=chunk; if(body.length>(payload?8388608:160)) res.destroy(new Error("oversized")); });
             res.on("end",()=>res.statusCode===200 ? resolve(body) : reject(new Error("pairing")));
         });
         req.on("error",reject);
-        req.end();
+        req.end(payload);
     });
 }
 
@@ -103,6 +120,15 @@ async function renew(host, port, key, lease, account) {
     lease.grant(start);
 }
 
+async function exchange(host,port,key,account,data) {
+    const id=nonce(), token=account+"/"+id;
+    const [challenge,proof]=(await post(host,port,"/hello",id,sign(key,"hello/"+token))).split(".");
+    const ctx=token+"/"+challenge;
+    if (!valid(challenge) || !verify(key,"ready/"+ctx,proof)) throw Error("wrong peer");
+    const response=await post(host,port,"/sync",id,sign(key,"sync/"+ctx),seal(key,"push/"+ctx,data));
+    return open(key,"pull/"+ctx,response);
+}
+
 function createGate(env = process.env) {
     const role = env.XENO_ROLE || "solo";
     const key = env.XENO_PAIR_KEY || "";
@@ -114,6 +140,8 @@ function createGate(env = process.env) {
         throw Error("Konfigurasi failover tidak valid");
     }
     const lease = new Lease(role,paired,()=>fs.writeFileSync(marker,role,{mode:0o600}));
+    const replica=makeReplica(env);
+    let upgraded=false, confirmed="";
     let account="", knownAccount="", healthy=false, busy=false, last="", errors=0;
     let notify, lastNotice = 0, previous = "";
     const alert = env.XENO_ALERT_JID || "";
@@ -122,7 +150,7 @@ function createGate(env = process.env) {
         console.log("Xeno role",role,state);
         if (role==="phone" && lease.paired && ["active","standby"].includes(state)) {
             if (previous && state!==previous && notify && /^\d{8,15}@s\.whatsapp\.net$/.test(alert)
-                && Date.now()-lastNotice>30000) {
+                && Date.now()-lastNotice>5000) {
                 lastNotice=Date.now();
                 void notify(alert,{text:state==="active" ?
                     "XenoverseAI: koneksi VM terhenti, Termux mengambil alih." :
@@ -133,7 +161,7 @@ function createGate(env = process.env) {
         last=state;
     }
     if (role==="phone") {
-        const server=coordinator(key,lease,()=>knownAccount);
+        const server=coordinator(key,lease,()=>knownAccount,undefined,replica);
         server.maxConnections=12;
         server.listen(PORT,"0.0.0.0");
     }
@@ -149,7 +177,22 @@ function createGate(env = process.env) {
             if (!healthy) throw Error("backend");
             lastHealth=clock();
             errors=0;
+            if (role==="phone") await replica.snapshot().catch(()=>{});
             if (role==="vm") {
+                try {
+                    const rows=await replica.snapshot();
+                    const hash=digest(rows);
+                    const send=data=>exchange(host,PORT,key,account,data);
+                    let response=confirmed===hash ? await send({same:hash}) : await send({rows});
+                    if (response.retry) response=await send({rows});
+                    if (response.same===hash) replica.synced();
+                    else {
+                        await replica.handle(response);
+                        confirmed=digest(response.rows);
+                    }
+                    if (!upgraded) console.log("Xeno memory sync ready");
+                    upgraded=true;
+                } catch { /* older phones still support the lease protocol */ }
                 try { await renew(host,PORT,key,lease,account); }
                 catch { /* only a signed lease can extend the deadline */ }
             }
@@ -162,7 +205,30 @@ function createGate(env = process.env) {
         }
     }
     setInterval(tick,5000).unref();
-    return {active, online(jid, sendAlert) {
+    return {active,
+    async claim(id) {
+        const hash=crypto.createHash("sha256").update(account+"/"+id).digest("hex");
+        if (role==="vm" && upgraded) {
+            const result=await exchange(host,PORT,key,account,{claim:hash});
+            return result.ok && active();
+        }
+        return replica.claim(hash) && active();
+    },
+    async status(owner) {
+        const data=await replica.local({owner});
+        if (!data.owner) return null;
+        const {lastSync,lastBackup}=replica.info();
+        const age=lastSync ? Math.floor((Date.now()-lastSync)/1000) : null;
+        return ["XenoverseAI V"+data.version,"Aktif: "+({vm:"VM Ubuntu",phone:"Termux",solo:"Mandiri"})[role],
+            "WhatsApp: tersambung","Provider utama: "+data.provider,
+            "AI cadangan: "+(data.fallback?"Groq dikonfigurasi":"tidak aktif"),
+            role==="vm"?"Termux: "+(lease.paired?"koordinator terhubung":"belum dipasangkan"):
+                role==="phone"?"VM: izin tidak aktif":"Mode mandiri",
+            "Sinkronisasi: "+(age===null?"belum terverifikasi":age+" detik lalu"),
+            "Backup lokal (UTC): "+(lastBackup||"belum tersedia"),
+            "Uptime bridge: "+Math.floor(process.uptime()/60)+" menit",
+            "Backend: "+(active()?"sehat":"periksa")].join("\n");
+    }, online(jid, sendAlert) {
         notify=sendAlert;
         account=String(jid||"").split(/[:@]/)[0];
         knownAccount=account;
@@ -171,4 +237,4 @@ function createGate(env = process.env) {
         void tick();
     }, offline(){account=""; healthy=false; notify=null;}};
 }
-module.exports={Lease,coordinator,renew,createGate,tailAddress};
+module.exports={exchange,Lease,coordinator,renew,createGate,tailAddress};

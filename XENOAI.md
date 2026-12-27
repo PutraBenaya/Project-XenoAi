@@ -1,6 +1,6 @@
-# XenoverseAI V1.9.3.1
+# XenoverseAI V1.9.3.2
 
-XenoverseAI memakai Flask untuk backend dan menyediakan antarmuka WhatsApp serta Web PWA. Mode PC mendukung Ollama. Server VM dan Termux dapat memakai provider AI cloud. Data memory disimpan di `XenoMemory.json` pada mesin yang menjalankan backend.
+XenoverseAI memakai Flask untuk backend dan menyediakan antarmuka WhatsApp serta Web PWA. Mode PC mendukung Ollama. Server VM dan Termux dapat memakai provider AI cloud. Pasangan VM dan Termux menyinkronkan profil dan konteks lewat `replica.js` dan `unified_memory.py`. Data memory disimpan di `XenoMemory.json` pada mesin yang menjalankan backend.
 
 Lihat [pengaturan failover Gemini dan Groq serta pembaruan Termux](README.md#cadangan-chat-teks-v193). Sertakan `text_failover.py` dalam instalasi manual.
 
@@ -100,7 +100,7 @@ Pada VM, atur `XENO_WA_BRIDGE_TOKEN` dengan nilai acak yang sama untuk backend d
 
 Jangan membuka port server langsung ke internet. Akses mikrofon dan pemasangan PWA dari perangkat lain memerlukan origin HTTPS yang dipercaya browser. Pada iPhone, tambahkan situs ke Home Screen melalui menu berbagi browser. Speech recognition bergantung pada dukungan browser dan bahasa perangkat.
 
-Untuk V1.9.3.1 dengan pasangan VM, ikuti [panduan failover dan pemasangan Termux](README.md#v1931--pemulihan-dan-failover-whatsapp). Petunjuk V1.9.3 berikut hanya untuk instalasi mandiri.
+Untuk V1.9.3.2 dengan pasangan VM, ikuti [panduan failover dan pemasangan Termux](README.md#v1932--pemulihan-dan-failover-whatsapp). Petunjuk V1.9.3 berikut hanya untuk instalasi mandiri.
 
 ## Menjalankan di HP Android (Termux, tanpa menyalakan laptop)
 

@@ -507,6 +507,17 @@ async function startXeno() {
             }
 
             const { text, isGroup } = addressed;
+            try {
+                if (message.key.id && !await gate.claim(message.key.id)) continue;
+                if (!isGroup && /^(?:(?:xen(?:o(?:verseai)?)?)[,\s]+)?status sistem[?.! ]*$/i.test(text.trim())) {
+                    const status = await gate.status([from, message.key.remoteJidAlt]);
+                    if (status && active()) await send(from, {text:status});
+                    continue;
+                }
+            } catch {
+                console.warn("Koordinator belum siap, pesan tidak diproses dua kali.");
+                continue;
+            }
             const images = [];
 
             if (imageMsg) {
