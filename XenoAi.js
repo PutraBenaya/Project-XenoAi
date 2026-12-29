@@ -224,6 +224,11 @@ function writeQrPng(qrText, outPath) {
 // ==========================================
 
 const gate = require("./failover").createGate();
+let ownerSend;
+if (process.env.XC_RELAY_BIND) {
+    require("./core_relay").start(() => Boolean(ownerSend) && gate.active(),
+        (...args) => ownerSend(...args));
+}
 let reconnects = 0;
 let retryTimer;
 function reconnect() {
@@ -326,6 +331,7 @@ async function startXeno() {
             if (closed) return;
             if (connection === "open") {
                 reconnects = 0;
+                ownerSend = send;
                 gate.online(sock.user?.id, (jid, body) => sock.sendMessage(jid, body));
                 const lidMapping = sock.signalRepository?.lidMapping;
                 if (familyNicknameConfig.phones.size && lidMapping?.getLIDsForPNs) {
@@ -353,6 +359,7 @@ async function startXeno() {
 
             if (connection === "close") {
                 closed = true;
+                if (ownerSend === send) ownerSend = null;
                 gate.offline();
                 void calls?.destroy().catch(error => console.warn("Penutupan panggilan gagal:", error.name));
 

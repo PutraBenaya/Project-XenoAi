@@ -255,3 +255,7 @@ python -m unittest discover -s tests -v
 Dokumentasi & kode **XenoverseAI** oleh [PutraBenaya](https://github.com/PutraBenaya) — lihat semua rilis di halaman [Releases](https://github.com/PutraBenaya/Project-XenoAi/releases).
 
 </div>
+
+### Xenoverse Core V1.0
+
+Relay opsional untuk satu HP owner. Secara bawaan nonaktif. Hanya VM aktif dapat meneruskan pesan pribadi bertanda tangan dari APK melalui koneksi HTTPS privat. Pesan diberi atribusi Benaya. Nomor grup tidak didukung. Jika VM siaga, pesan ditolak tanpa antrean. Simpan kredensial pairing dan kunci perangkat di luar Git. Untuk mencabut akses, nonaktifkan XC_RELAY_BIND dan restart bridge.
