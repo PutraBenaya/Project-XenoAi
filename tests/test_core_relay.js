@@ -19,6 +19,23 @@ test("pair once, verify signature, expiry, direct recipient and durable replay g
    const bytes=Buffer.from(JSON.stringify({to:"628000000000",text:"test",id:"a".repeat(32),time:Date.now(),...extra}));
    return {payload:bytes.toString("base64"),signature:crypto.sign("sha256",bytes,privateKey).toString("base64")};
  }
+ let resolveSend;
+ const blocked=new Promise(resolve=>{resolveSend=resolve;});
+ const asyncRelay=relay(dir,()=>true,()=>blocked);
+ const other=packet({id:"b".repeat(32),text:"delayed"});
+ const receipt=()=>handler()("/receipt",{id:"b".repeat(32)});
+ assert.equal(await receipt(),404);
+ assert.equal(await asyncRelay("/submit",other),202);
+ assert.equal(await receipt(),202);
+ assert.equal(await asyncRelay("/submit",other),409);
+ assert.equal(await handler()("/receipt",{id:"invalid"}),400);
+ resolveSend();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(await receipt(),200);
+ const failed=relay(dir,()=>true,async()=>{throw Error("simulated");});
+ assert.equal(await failed("/submit",packet({id:"d".repeat(32),text:"failed"})),202);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(await handler()("/receipt",{id:"d".repeat(32)}),502);
  const p=packet();
  assert.equal(await handle("/send",p),503);
  online=true;
@@ -27,6 +44,7 @@ test("pair once, verify signature, expiry, direct recipient and durable replay g
  assert.equal(await handle("/send",packet({to:"group@g.us"})),400);
  assert.equal(await handle("/send",p),200);
  assert.equal(await handler()("/send",p),409);
+ assert.equal(await handler()("/submit",packet({id:"e".repeat(32)})),409);
  assert.equal(sent.length,1);
  assert.match(sent[0][1].text,/Benaya menitipkan/);
 });

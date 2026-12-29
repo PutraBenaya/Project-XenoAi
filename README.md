@@ -259,3 +259,5 @@ Dokumentasi & kode **XenoverseAI** oleh [PutraBenaya](https://github.com/PutraBe
 ### Xenoverse Core V1.0
 
 Relay opsional untuk satu HP owner. Secara bawaan nonaktif. Hanya VM aktif dapat meneruskan pesan pribadi bertanda tangan dari APK melalui koneksi HTTPS privat. Pesan diberi atribusi Benaya. Nomor grup tidak didukung. Jika VM siaga, pesan ditolak tanpa antrean. Simpan kredensial pairing dan kunci perangkat di luar Git. Untuk mencabut akses, nonaktifkan XC_RELAY_BIND dan restart bridge.
+
+Core V1.1.3 menambahkan pengiriman asinkron bertanda tangan. Aplikasi hanya menanyakan status setelah pengajuan. Penerimaan oleh bridge tidak membuktikan perangkat tujuan telah menerima atau membaca pesan. ID acak berfungsi sebagai token cek status selama 24 jam. Jaga kerahasiaannya. Relay menolak ID yang sama dan menahan isi identik ke nomor yang sama selama 60 detik. Riwayat VM menyimpan waktu, status dan hash tujuan beserta isi. Entri lama dibersihkan pada pengiriman baru. Klien lama masih memakai /send.
